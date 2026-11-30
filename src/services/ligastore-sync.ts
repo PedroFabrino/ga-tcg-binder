@@ -46,6 +46,8 @@ export interface LigaStoreSyncResult {
   storeName: string;
 }
 
+const MAX_SAFE_PAGES = 100;
+
 export async function syncLigaStore(options?: {
   storeId?: string;
   customFetch?: typeof fetch;
@@ -92,7 +94,7 @@ export async function syncLigaStore(options?: {
   const pageSize = config.limit || 30;
 
   if (totalCount > pageSize) {
-    const maxPages = Math.min(25, Math.ceil(totalCount / pageSize));
+    const maxPages = Math.min(MAX_SAFE_PAGES, Math.ceil(totalCount / pageSize));
 
     for (let page = 2; page <= maxPages; page += 1) {
       if (!options?.customFetch) {

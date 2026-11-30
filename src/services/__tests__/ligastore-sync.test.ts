@@ -648,4 +648,81 @@ describe("ligastore-sync", () => {
     const reconciledFrost = allRun2.find((l) => l.itemId === "lp_ref_frost");
     expect(reconciledFrost?.quantity).toBe(0);
   });
+
+  it("syncLigaStore crawls beyond 25 pages for TabletopSorocaba (29 pages / 3416 items) and passes parity check", async () => {
+    await upsertMarketStore(
+      {
+        id: "tabletopsorocaba",
+        platform: "liga_store",
+        name: "TabletopSorocaba",
+        baseUrl: "https://www.tabletoptcg.com.br",
+        tcgId: "21",
+        enabled: true,
+      },
+      testDb
+    );
+
+    const totalItems = 3416;
+    const pageSize = 120;
+    const totalPages = Math.ceil(totalItems / pageSize); // 29
+
+    const buildCardBlock = (refId: string, name: string, inStock: boolean) => `
+      <div class="card-item">
+        <div class="card-desc">
+          <div class="title">
+            <a href="https://www.tabletoptcg.com.br/?view=ecom/item&refid=${refId}">
+              ${name}
+            </a>
+          </div>
+          ${
+            inStock
+              ? `<div class="qty">1 unid.</div><div class="price "><div class="card-preco">R$ 15,00</div></div>`
+              : `<div class="qty">0 un.</div>`
+          }
+        </div>
+      </div>
+    `;
+
+    const requestedPages: number[] = [];
+    const customFetch = async (input: RequestInfo | URL) => {
+      const url = String(input);
+      const pageMatch = url.match(/[?&]page=(\d+)/);
+      const page = pageMatch ? Number(pageMatch[1]) : 1;
+      requestedPages.push(page);
+
+      const startIdx = (page - 1) * pageSize;
+      const countOnPage = Math.min(pageSize, totalItems - startIdx);
+      const cards = Array.from({ length: countOnPage }, (_, idx) => {
+        if (page === totalPages && idx === countOnPage - 1) {
+          return buildCardBlock("ref_p29_flame", "Flame-Rune Swordsman (#136)", true);
+        }
+        return buildCardBlock(`ref_p${page}_${idx}`, `Out of Stock ${page}-${idx}`, false);
+      }).join("\n");
+
+      const html = `
+        <table class="ecomresp-tab">
+          <tr><td class="textoMaior"> ${startIdx + 1}-${startIdx + countOnPage} de <b>${totalItems}</b></td></tr>
+        </table>
+        ${cards}
+      `;
+      return new Response(html, { status: 200 });
+    };
+
+    const stats = await syncLigaStore({
+      storeId: "tabletopsorocaba",
+      customFetch: customFetch as any,
+      database: testDb,
+    });
+
+    expect(requestedPages).toHaveLength(totalPages);
+    expect(requestedPages[0]).toBe(1);
+    expect(requestedPages[requestedPages.length - 1]).toBe(29);
+    expect(stats.totalSynced).toBe(1);
+    expect(stats.matchedCount).toBe(1);
+
+    const stored = await getMarketCards({ storeId: "tabletopsorocaba", inStockOnly: true }, testDb);
+    expect(stored).toHaveLength(1);
+    expect(stored[0].itemId).toBe("ref_p29_flame");
+    expect(stored[0].cardName).toBe("Flame-Rune Swordsman");
+  });
 });

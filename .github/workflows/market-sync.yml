@@ -15,7 +15,7 @@ jobs:
   market-sync:
     name: Sync Marketplace Listings
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
 
     steps:
       - name: Checkout Repository
@@ -66,6 +66,8 @@ jobs:
         env:
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
           FLARESOLVERR_URL: "http://localhost:8191"
           STORE_ID: ${{ inputs.store_id }}
         run: |
