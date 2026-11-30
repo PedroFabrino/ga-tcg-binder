@@ -120,6 +120,21 @@ export async function getDeckCardsCounts(
     .where(eq(deckCards.deckId, deckId));
 }
 
+export async function getDeckCardsCountsByDeckIds(
+  deckIds: string[],
+  database = db
+): Promise<{ deckId: string; zone: string; quantity: number }[]> {
+  if (deckIds.length === 0) return [];
+  return database
+    .select({
+      deckId: deckCards.deckId,
+      zone: deckCards.zone,
+      quantity: deckCards.quantity,
+    })
+    .from(deckCards)
+    .where(inArray(deckCards.deckId, deckIds));
+}
+
 export async function getDeckById(
   deckId: string,
   database = db

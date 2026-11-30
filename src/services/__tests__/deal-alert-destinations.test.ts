@@ -1,7 +1,10 @@
-import { describe, expect, it, beforeEach } from "vitest";
+import { describe, expect, it, beforeEach, vi } from "vitest";
 import { createClient } from "@libsql/client";
+import { eq } from "drizzle-orm";
 import { createTestDb } from "../../db/test-utils";
 import { runMigrations } from "../../db/init";
+import * as marketplaceRepo from "../../db/repositories/marketplace-repository";
+import { planDealAlerts } from "../deal-alert-planner";
 import {
   users,
   collectorIdentities,
@@ -261,6 +264,58 @@ describe("deal alert destinations", () => {
 
     expect(summary.title.length).toBeLessThanOrEqual(50);
     expect(summary.description.length).toBeLessThanOrEqual(150);
+  });
+
+  it("skips querying market_cards when no identities have notifications enabled", async () => {
+    await db
+      .update(collectorIdentities)
+      .set({ wantlistNotificationsEnabled: false })
+      .where(eq(collectorIdentities.id, "ident_root"));
+
+    const getMarketCardsSpy = vi.spyOn(marketplaceRepo, "getMarketCards");
+    try {
+      const plan = await planDealAlerts(db, { destination: "root-alert" });
+      expect(plan).toEqual({ plans: [], cleanup: [] });
+      expect(getMarketCardsSpy).not.toHaveBeenCalled();
+    } finally {
+      getMarketCardsSpy.mockRestore();
+    }
+  });
+
+  it("queries market_cards only for wanted slugs rather than scanning unrelated listings", async () => {
+    await db.insert(cards).values({
+      slug: "unrelated-card",
+      name: "Unrelated Card",
+      element: "fire",
+      class: "warrior",
+      type: "attack",
+    });
+    await db.insert(marketCards).values({
+      id: "mc_unrelated",
+      storeId: "store_myp",
+      cardSlug: "unrelated-card",
+      rawName: "Unrelated Card",
+      cardName: "Unrelated Card",
+      setPrefix: "DOA",
+      quantity: 2,
+      price: "R$ 10,00",
+      priceNumeric: 10,
+      isFoil: false,
+      itemId: "item_unrelated",
+    });
+
+    const getMarketCardsSpy = vi.spyOn(marketplaceRepo, "getMarketCards");
+    try {
+      const plan = await planDealAlerts(db, { destination: "root-alert" });
+      expect(plan.plans).toHaveLength(1);
+      expect(plan.plans[0].lastListingKeys).toHaveLength(1);
+      expect(getMarketCardsSpy).toHaveBeenCalledWith(
+        { inStockOnly: true, cardSlugs: ["creative-shock"] },
+        db
+      );
+    } finally {
+      getMarketCardsSpy.mockRestore();
+    }
   });
 });
 

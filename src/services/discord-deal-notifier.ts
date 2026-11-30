@@ -1,4 +1,7 @@
-import { findIdentitiesWithNotificationsEnabled } from "../db/repositories/assistant-repository";
+import {
+  findIdentitiesWithNotificationsEnabled,
+  type CollectorIdentity,
+} from "../db/repositories/assistant-repository";
 import {
   deleteDealAlertMessage,
   getDealAlertMessage,
@@ -90,6 +93,73 @@ function resolveDealAlertSource(
   return null;
 }
 
+interface IdentityWantContext {
+  identity: CollectorIdentity;
+  personalWants: PersonalWantItem[];
+  wantlist: AssistantWantlistResponse;
+}
+
+async function loadIdentityWantContexts(
+  identities: CollectorIdentity[],
+  database?: MarketplaceDatabase
+): Promise<{ contexts: IdentityWantContext[]; neededSlugs: Set<string> }> {
+  const neededSlugs = new Set<string>();
+  const contexts = await Promise.all(
+    identities.map(async (identity) => {
+      const [personalWants, wantlist] = await Promise.all([
+        listPersonalWants(identity.collectorId, database),
+        getDeckPartitionedWantlist(identity.collectorId, undefined, database),
+      ]);
+
+      for (const want of personalWants) {
+        neededSlugs.add(want.cardSlug);
+      }
+      for (const deck of wantlist.decks) {
+        for (const hard of deck.hardShortages) {
+          neededSlugs.add(hard.cardSlug);
+        }
+        if (identity.dealAlertMode !== "hard") {
+          for (const shared of deck.sharedShortages) {
+            neededSlugs.add(shared.cardSlug);
+          }
+        }
+      }
+
+      return { identity, personalWants, wantlist };
+    })
+  );
+
+  return { contexts, neededSlugs };
+}
+
+function matchListingsWithContexts(
+  contexts: IdentityWantContext[],
+  listings: MarketCard[]
+): DealAlertMatch[] {
+  const matches: DealAlertMatch[] = [];
+
+  for (const { identity, personalWants, wantlist } of contexts) {
+    for (const listing of listings) {
+      const source = resolveDealAlertSource(listing, personalWants, wantlist);
+      if (!source) {
+        continue;
+      }
+      // "hard" mode surfaces hard shortages + personal wants, skipping shared.
+      if (identity.dealAlertMode === "hard" && source.kind === "shared") {
+        continue;
+      }
+      matches.push({
+        collectorId: identity.collectorId,
+        recipientId: identity.providerUserId,
+        listing,
+        source,
+      });
+    }
+  }
+
+  return matches;
+}
+
 /**
  * Matches market listings against every enabled collector's wantlists and deck
  * shortages for one provider. Returns all current matches; deduplication and
@@ -101,41 +171,53 @@ export async function matchDealAlerts(
   provider: "discord" | "root" = "discord",
   recipientIds?: ReadonlySet<string>
 ): Promise<DealAlertMatch[]> {
+  const dbRef = database as MarketplaceDatabase | undefined;
   const identities = (
-    await findIdentitiesWithNotificationsEnabled(provider, database as any)
+    await findIdentitiesWithNotificationsEnabled(provider, dbRef)
   ).filter(
     (identity) => !recipientIds || recipientIds.has(identity.providerUserId)
   );
 
-  const matches: DealAlertMatch[] = [];
-
-  for (const identity of identities) {
-    const collectorId = identity.collectorId;
-
-    const [personalWants, wantlist] = await Promise.all([
-      listPersonalWants(collectorId, database as any),
-      getDeckPartitionedWantlist(collectorId, undefined, database as any),
-    ]);
-
-    for (const listing of listings) {
-      const source = resolveDealAlertSource(listing, personalWants, wantlist);
-      if (!source) {
-        continue;
-      }
-      // "hard" mode surfaces hard shortages + personal wants, skipping shared.
-      if (identity.dealAlertMode === "hard" && source.kind === "shared") {
-        continue;
-      }
-      matches.push({
-        collectorId,
-        recipientId: identity.providerUserId,
-        listing,
-        source,
-      });
-    }
+  if (identities.length === 0) {
+    return [];
   }
 
-  return matches;
+  const { contexts } = await loadIdentityWantContexts(identities, dbRef);
+  return matchListingsWithContexts(contexts, listings);
+}
+
+/**
+ * Loads only enabled collectors' wanted slugs first, then fetches matching
+ * in-stock listings via the `card_slug` index instead of scanning all market cards.
+ */
+export async function loadAndMatchDealAlerts(
+  database?: MarketplaceDatabase,
+  provider: "discord" | "root" = "discord",
+  recipientIds?: ReadonlySet<string>
+): Promise<DealAlertMatch[]> {
+  const identities = (
+    await findIdentitiesWithNotificationsEnabled(provider, database)
+  ).filter(
+    (identity) => !recipientIds || recipientIds.has(identity.providerUserId)
+  );
+
+  if (identities.length === 0) {
+    return [];
+  }
+
+  const { contexts, neededSlugs } = await loadIdentityWantContexts(
+    identities,
+    database
+  );
+  if (neededSlugs.size === 0) {
+    return [];
+  }
+
+  const listings = await getMarketCards(
+    { inStockOnly: true, cardSlugs: Array.from(neededSlugs) },
+    database
+  );
+  return matchListingsWithContexts(contexts, listings);
 }
 
 export interface DealAlertTransport {
@@ -217,8 +299,7 @@ export async function dispatchDealAlerts(
   const destination = options.destination ?? DISCORD_DM_DESTINATION;
   const provider = providerForDestination(destination);
 
-  const listings = await getMarketCards({ inStockOnly: true }, database);
-  const matches = await matchDealAlerts(listings, database, provider);
+  const matches = await loadAndMatchDealAlerts(database, provider);
 
   const byRecipient = new Map<string, DealAlertMatch[]>();
   for (const match of matches) {

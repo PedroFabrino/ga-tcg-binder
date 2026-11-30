@@ -2,10 +2,7 @@ import {
   getDealAlertMessage,
   listAllDealAlertMessages,
 } from "../db/repositories/deal-alert-repository";
-import {
-  getMarketCards,
-  type MarketplaceDatabase,
-} from "../db/repositories/marketplace-repository";
+import { type MarketplaceDatabase } from "../db/repositories/marketplace-repository";
 import { getUserById } from "../db/repositories/settings-repository";
 import {
   formatDealAlertChunks,
@@ -21,7 +18,7 @@ import {
   ROOT_MESSAGE_MAX_BYTES,
 } from "../lib/market-vocabulary";
 import { parseMessageIds } from "./discord-dm-client";
-import { matchDealAlerts } from "./discord-deal-notifier";
+import { loadAndMatchDealAlerts } from "./discord-deal-notifier";
 
 export interface DealAlertPlan {
   recipientId: string;
@@ -69,9 +66,7 @@ export async function planDealAlerts(
 
   const isRoot = provider === "root";
 
-  const listings = await getMarketCards({ inStockOnly: true }, database);
-  const matches = await matchDealAlerts(
-    listings,
+  const matches = await loadAndMatchDealAlerts(
     database,
     provider,
     options.recipientIds

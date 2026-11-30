@@ -26,6 +26,7 @@ export type MarketplaceDatabase = typeof db;
 export interface MarketCardFilters {
   storeId?: string;
   cardSlug?: string;
+  cardSlugs?: string[];
   inStockOnly?: boolean;
 }
 
@@ -120,8 +121,7 @@ export async function upsertMarketCards(
   }
 
   const observedAt = new Date();
-
-  for (const listing of listings) {
+  const statements = listings.map((listing) => {
     const row = {
       ...listing,
       lastStockedAt: (listing.quantity ?? 1) > 0 ? (listing.lastStockedAt ?? observedAt) : null,
@@ -151,22 +151,38 @@ export async function upsertMarketCards(
     };
 
     if (row.itemId) {
-      await database
+      return database
         .insert(marketCards)
         .values(row)
         .onConflictDoUpdate({
           target: [marketCards.storeId, marketCards.itemId],
           set: conflictUpdate,
         });
-    } else {
-      await database
-        .insert(marketCards)
-        .values(row)
-        .onConflictDoUpdate({
-          target: marketCards.id,
-          set: conflictUpdate,
-        });
     }
+
+    return database
+      .insert(marketCards)
+      .values(row)
+      .onConflictDoUpdate({
+        target: marketCards.id,
+        set: conflictUpdate,
+      });
+  });
+
+  const batchClient = database as unknown as {
+    batch?: (stmts: unknown[]) => Promise<unknown>;
+  };
+
+  if (typeof batchClient.batch === "function") {
+    const batchSize = 100;
+    for (let i = 0; i < statements.length; i += batchSize) {
+      await batchClient.batch(statements.slice(i, i + batchSize));
+    }
+    return;
+  }
+
+  for (const stmt of statements) {
+    await stmt;
   }
 }
 
@@ -206,6 +222,10 @@ export async function getMarketCards(
   filters: MarketCardFilters = {},
   database: MarketplaceDatabase = db
 ): Promise<MarketCard[]> {
+  if (filters.cardSlugs !== undefined && filters.cardSlugs.length === 0) {
+    return [];
+  }
+
   const conditions = [];
 
   if (filters.storeId) {
@@ -214,6 +234,10 @@ export async function getMarketCards(
 
   if (filters.cardSlug) {
     conditions.push(eq(marketCards.cardSlug, filters.cardSlug));
+  }
+
+  if (filters.cardSlugs && filters.cardSlugs.length > 0) {
+    conditions.push(inArray(marketCards.cardSlug, filters.cardSlugs));
   }
 
   if (filters.inStockOnly) {

@@ -8,11 +8,13 @@ import {
  marketNotifications,
  marketStores,
  notificationDeliveries,
+ rootBotDiagnostics,
 } from "../../schema";
 import {
  DISCORD_DESTINATION,
  getUndeliveredNotifications,
  markNotificationsDelivered,
+ pruneOldNotifications,
 } from "../notification-delivery-repository";
 
 function buildNotification(id: string, createdAt = new Date()) {
@@ -116,6 +118,54 @@ describe("notification-delivery-repository", () => {
   const rows = await db.select().from(notificationDeliveries);
   expect(rows).toHaveLength(1);
   expect(rows[0].messageId).toBe("msg-1");
+ });
+
+ it("prunes old notifications (with cascaded deliveries) and diagnostics while keeping recent rows", async () => {
+  const { db } = await createTestDb();
+
+  await db.insert(marketStores).values({
+   id: "brandao",
+   platform: "myp",
+   name: "MyP Cards",
+   baseUrl: "https://mypcards.com",
+  });
+  await db.insert(marketNotifications).values([
+   buildNotification("old-n", new Date("2026-10-01T00:00:00Z")),
+   buildNotification("new-n", new Date("2026-10-25T00:00:00Z")),
+  ]);
+  await markNotificationsDelivered(
+   ["old-n", "new-n"],
+   DISCORD_DESTINATION,
+   "msg-1",
+   new Date("2026-10-25T00:00:00Z"),
+   db
+  );
+  await db.insert(rootBotDiagnostics).values([
+   {
+    id: "diag-old",
+    communityId: "comm-1",
+    stage: "market-poll-failed",
+    message: "old",
+    createdAt: new Date("2026-10-01T00:00:00Z"),
+   },
+   {
+    id: "diag-new",
+    communityId: "comm-1",
+    stage: "startup-complete",
+    message: "new",
+    createdAt: new Date("2026-10-25T00:00:00Z"),
+   },
+  ]);
+
+  await pruneOldNotifications(new Date("2026-10-15T00:00:00Z"), db);
+
+  const remainingNotifications = await db.select().from(marketNotifications);
+  const remainingDeliveries = await db.select().from(notificationDeliveries);
+  const remainingDiagnostics = await db.select().from(rootBotDiagnostics);
+
+  expect(remainingNotifications.map((n) => n.id)).toEqual(["new-n"]);
+  expect(remainingDeliveries.map((d) => d.notificationId)).toEqual(["new-n"]);
+  expect(remainingDiagnostics.map((d) => d.id)).toEqual(["diag-new"]);
  });
 });
 

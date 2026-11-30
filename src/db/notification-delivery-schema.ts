@@ -1,4 +1,4 @@
-import { integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { marketNotifications } from "./schema";
 
 // ---------------------------------------------------------------------------
@@ -21,6 +21,10 @@ export const notificationDeliveries = sqliteTable(
   notificationDestinationPk: primaryKey({
    columns: [table.notificationId, table.destination],
   }),
+  destinationNotificationIdx: index("notification_deliveries_dest_notif_idx").on(
+   table.destination,
+   table.notificationId
+  ),
  })
 );
 

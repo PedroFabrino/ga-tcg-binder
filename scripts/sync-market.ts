@@ -20,10 +20,12 @@ function readStoreIdArgument(args: string[]): string | undefined {
 }
 
 async function main() {
-  console.log("=== Initializing Database Schema & Stores ===");
-  await runMigrations();
-  await ensureDefaultUserAndSeed(db);
-  console.log("Schema initialized successfully.");
+  if (process.env.SKIP_DB_INIT !== "1") {
+    console.log("=== Initializing Database Schema & Stores ===");
+    await runMigrations();
+    await ensureDefaultUserAndSeed(db);
+    console.log("Schema initialized successfully.");
+  }
 
   const requestedStoreId = readStoreIdArgument(process.argv.slice(2));
   await runMarketSync({ storeId: requestedStoreId, database: db });

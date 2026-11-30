@@ -6,6 +6,7 @@ import {
   type MarketplaceDatabase,
   type InsertMarketNotification,
 } from "../db/repositories/marketplace-repository";
+import { pruneOldNotifications } from "../db/repositories/notification-delivery-repository";
 
 export function extractCollectorNumber(
   rawName: string,
@@ -77,6 +78,16 @@ export async function writeMarketNotifications(
 
   await insertMarketNotifications(notifications, database);
   await updateStoreLastNotifiedAt(storeId, now, database);
+
+  try {
+    const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    await pruneOldNotifications(sevenDaysAgo, database);
+  } catch (err) {
+    console.warn(
+      "[market-notifications] Failed to prune old notifications:",
+      err instanceof Error ? err.message : err
+    );
+  }
 
   return notifications.length;
 }

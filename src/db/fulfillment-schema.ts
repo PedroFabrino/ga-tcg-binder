@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer, uniqueIndex, index } from "drizzle-orm/sqlite-core";
 import { sql } from "drizzle-orm";
 import { users } from "./schema";
 
@@ -62,7 +62,9 @@ export const fulfillmentOrderPrintings = sqliteTable("fulfillment_order_printing
   imageUrl: text("image_url"),
   createdAt: integer("created_at", { mode: "timestamp" }).default(sql`(strftime('%s', 'now'))`),
   updatedAt: integer("updated_at", { mode: "timestamp" }).default(sql`(strftime('%s', 'now'))`),
-});
+}, (table) => ({
+  orderIdIdx: index("fulfillment_order_printings_order_id_idx").on(table.fulfillmentOrderId),
+}));
 
 export const shippingTickets = sqliteTable("shipping_tickets", {
   id: text("id").primaryKey(),

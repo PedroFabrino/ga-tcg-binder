@@ -7,7 +7,10 @@ CREATE TABLE `notification_deliveries` (
 	FOREIGN KEY (`notification_id`) REFERENCES `market_notifications`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
-INSERT INTO `notification_deliveries` (`notification_id`, `destination`, `delivered_at`)
-SELECT `id`, 'discord', COALESCE(`sent_at`, `detected_at`)
-FROM `market_notifications`
-WHERE `id` NOT IN (SELECT `notification_id` FROM `notification_deliveries` WHERE `destination` = 'discord');
+INSERT OR IGNORE INTO `notification_deliveries` (`notification_id`, `destination`, `delivered_at`)
+SELECT mn.`id`, 'discord', COALESCE(mn.`sent_at`, mn.`detected_at`)
+FROM `market_notifications` mn
+WHERE NOT EXISTS (
+	SELECT 1 FROM `notification_deliveries` nd
+	WHERE nd.`notification_id` = mn.`id` AND nd.`destination` = 'discord'
+);

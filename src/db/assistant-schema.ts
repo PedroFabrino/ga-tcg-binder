@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, real, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer, real, uniqueIndex, index } from "drizzle-orm/sqlite-core";
 import { sql } from "drizzle-orm";
 import { users, cards, cardEditions } from "./schema";
 
@@ -27,6 +27,7 @@ export const collectorIdentities = sqliteTable(
       table.provider,
       table.providerUserId
     ),
+    collectorIdIdx: index("collector_identities_collector_id_idx").on(table.collectorId),
   })
 );
 

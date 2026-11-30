@@ -40,7 +40,7 @@ function runSync(storeId?: string): Promise<void> {
   return new Promise((resolve) => {
     currentSync = spawn("pnpm", args, {
       stdio: "inherit",
-      env: process.env,
+      env: { ...process.env, SKIP_DB_INIT: "1" },
     });
 
     currentSync.once("error", (error) => {

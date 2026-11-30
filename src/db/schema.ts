@@ -62,7 +62,10 @@ export const cardEditions = sqliteTable("card_editions", {
   collectorNumber: text("collector_number").notNull(),
   rarity: integer("rarity").notNull(),
   imageUrl: text("image_url").notNull(),
-});
+}, (table) => ({
+  cardSlugIdx: index("card_editions_card_slug_idx").on(table.cardSlug),
+  setPrefixIdx: index("card_editions_set_prefix_idx").on(table.setPrefix),
+}));
 
 export const cardCirculations = sqliteTable("card_circulations", {
   id: text("id").primaryKey(), // circulation uuid
@@ -71,7 +74,9 @@ export const cardCirculations = sqliteTable("card_circulations", {
   population: integer("population").notNull().default(0),
   foil: integer("foil", { mode: "boolean" }).notNull().default(false),
   printing: integer("printing", { mode: "boolean" }).notNull().default(false),
-});
+}, (table) => ({
+  editionIdIdx: index("card_circulations_edition_id_idx").on(table.editionId),
+}));
 
 // ---------------------------------------------------------------------------
 // User Collection Items
@@ -103,7 +108,9 @@ export const decks = sqliteTable("decks", {
   isPublic: integer("is_public", { mode: "boolean" }).notNull().default(false),
   createdAt: integer("created_at", { mode: "timestamp" }).default(sql`(strftime('%s', 'now'))`),
   updatedAt: integer("updated_at", { mode: "timestamp" }).default(sql`(strftime('%s', 'now'))`),
-});
+}, (table) => ({
+  userIdIdx: index("decks_user_id_idx").on(table.userId),
+}));
 
 export const deckCards = sqliteTable("deck_cards", {
   id: text("id").primaryKey(),
@@ -112,7 +119,10 @@ export const deckCards = sqliteTable("deck_cards", {
   zone: text("zone").notNull(), // 'main' | 'material' | 'side'
   quantity: integer("quantity").notNull().default(1),
   assignedEditionId: text("assigned_edition_id").references(() => cardEditions.id, { onDelete: "set null" }),
-});
+}, (table) => ({
+  deckIdIdx: index("deck_cards_deck_id_idx").on(table.deckId),
+  cardSlugIdx: index("deck_cards_card_slug_idx").on(table.cardSlug),
+}));
 
 // ---------------------------------------------------------------------------
 // Social: Friend Links
@@ -201,7 +211,10 @@ export const mypCards = sqliteTable("myp_cards", {
   mypItemId: text("myp_item_id"),
   mypProductUrl: text("myp_product_url"),
   updatedAt: integer("updated_at", { mode: "timestamp" }).default(sql`(strftime('%s', 'now'))`),
-});
+}, (table) => ({
+  userIdIdx: index("myp_cards_user_id_idx").on(table.userId),
+  cardSlugIdx: index("myp_cards_card_slug_idx").on(table.cardSlug),
+}));
 
 // ---------------------------------------------------------------------------
 // Multi-Marketplace Stores Registry & Unified Listings (ADR 0015)
@@ -251,6 +264,9 @@ export const marketCards = sqliteTable(
     storeItemUnique: uniqueIndex("market_cards_store_item_idx").on(table.storeId, table.itemId),
     storeCardSlugIdx: index("market_cards_store_card_slug_idx").on(table.storeId, table.cardSlug),
     storeEditionIdx: index("market_cards_store_edition_idx").on(table.storeId, table.editionId),
+    cardSlugIdx: index("market_cards_card_slug_idx").on(table.cardSlug),
+    storeQuantityIdx: index("market_cards_store_quantity_idx").on(table.storeId, table.quantity),
+    quantityIdx: index("market_cards_quantity_idx").on(table.quantity),
   })
 );
 
@@ -273,7 +289,10 @@ export const marketNotifications = sqliteTable("market_notifications", {
   sentAt: integer("sent_at", { mode: "timestamp" }),
   messageId: text("message_id"),
   createdAt: integer("created_at", { mode: "timestamp" }).notNull().default(sql`(strftime('%s', 'now'))`),
-});
+}, (table) => ({
+  createdAtIdx: index("market_notifications_created_at_idx").on(table.createdAt),
+  sentAtIdx: index("market_notifications_sent_at_idx").on(table.sentAt),
+}));
 
 export type MarketNotification = typeof marketNotifications.$inferSelect;
 export type InsertMarketNotification = typeof marketNotifications.$inferInsert;

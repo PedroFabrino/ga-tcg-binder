@@ -169,13 +169,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (user?.id) {
         token.id = user.id;
       }
-      // Guarantee canonical user ID in token, auto-repairing any stale or mismatched device sessions
-      if (token?.email) {
+      // Guarantee canonical user ID in token on sign-in or when not yet resolved,
+      // avoiding repeated DB queries on every session check.
+      if (token?.email && (user || !token.canonicalIdResolved)) {
         try {
           const normalizedEmail = (token.email as string).toLowerCase().trim();
           const dbUser = await findUserByEmail(normalizedEmail);
           if (dbUser?.id) {
             token.id = dbUser.id;
+            token.canonicalIdResolved = true;
           }
         } catch (e) {
           console.error("Error in jwt callback resolving user id:", e);

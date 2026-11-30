@@ -1,6 +1,6 @@
 import {
   getUserDecks,
-  getDeckCardsCounts,
+  getDeckCardsCountsByDeckIds,
   getDeckById,
   createDeckWithCards,
   updateDeck,
@@ -42,31 +42,45 @@ export async function getUserDecksSummary(
   database?: DeckDatabase
 ): Promise<DeckSummary[]> {
   const userDecks = await getUserDecks(userId, database);
+  if (userDecks.length === 0) {
+    return [];
+  }
 
-  const result: DeckSummary[] = [];
-  for (const d of userDecks) {
-    const allCards = await getDeckCardsCounts(d.id, database);
+  const allCards = await getDeckCardsCountsByDeckIds(
+    userDecks.map((d) => d.id),
+    database
+  );
+  const cardsByDeck = new Map<string, typeof allCards>();
+  for (const card of allCards) {
+    const list = cardsByDeck.get(card.deckId);
+    if (list) {
+      list.push(card);
+    } else {
+      cardsByDeck.set(card.deckId, [card]);
+    }
+  }
 
-    const mainCount = allCards
+  return userDecks.map((d) => {
+    const deckCardsList = cardsByDeck.get(d.id) ?? [];
+
+    const mainCount = deckCardsList
       .filter((c) => c.zone === "main")
       .reduce((sum, c) => sum + c.quantity, 0);
-    const materialCount = allCards
+    const materialCount = deckCardsList
       .filter((c) => c.zone === "material")
       .reduce((sum, c) => sum + c.quantity, 0);
-    const sideCount = allCards
+    const sideCount = deckCardsList
       .filter((c) => c.zone === "side")
       .reduce((sum, c) => sum + c.quantity, 0);
 
-    result.push({
+    return {
       ...d,
       mainCount,
       materialCount,
       sideCount,
       totalCards: mainCount + materialCount + sideCount,
-    });
-  }
-
-  return result;
+    };
+  });
 }
 
 export async function buildDeckCardsFromOmnidex(
