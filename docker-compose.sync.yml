@@ -14,5 +14,7 @@ services:
       CHECK_INTERVAL_MINUTES: ${CHECK_INTERVAL_MINUTES:-5}
       FULL_SYNC_HOURS: ${FULL_SYNC_HOURS:-1}
       FLARESOLVERR_URL: ${FLARESOLVERR_URL:-}
+      EXCLUDED_PLATFORMS: ${EXCLUDED_PLATFORMS:-liga_store}
+      EXCLUDED_STORES: ${EXCLUDED_STORES:-}
     volumes:
       - ./.secrets:/app/secrets:ro

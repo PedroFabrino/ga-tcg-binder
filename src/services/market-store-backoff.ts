@@ -1,5 +1,5 @@
 const BACKOFF_BASE_MS = 5 * 60 * 1000;
-const BACKOFF_MAX_MS = 60 * 60 * 1000;
+const BACKOFF_MAX_MS = 6 * 60 * 60 * 1000;
 
 export interface StoreBackoff {
   failures: number;
@@ -34,4 +34,15 @@ export function recordStoreFailure(storeId: string, now: number): void {
 
 export function recordStoreSuccess(storeId: string): void {
   storeBackoff.delete(storeId);
+}
+
+/** Returns all store IDs currently in active backoff at `now`. */
+export function getBackedOffStoreIds(now: number): string[] {
+  const ids: string[] = [];
+  for (const [storeId, state] of storeBackoff.entries()) {
+    if (state.nextPollAt > now) {
+      ids.push(storeId);
+    }
+  }
+  return ids;
 }

@@ -21,7 +21,11 @@ import {
 
 export { resetMarketCheckBackoff } from "./market-store-backoff";
 
-import type { MarketplacePlatform } from "../lib/market-vocabulary";
+import {
+  isMarketStoreExcluded,
+  readExcludedMarketFilters,
+  type MarketplacePlatform,
+} from "../lib/market-vocabulary";
 
 /** @deprecated Use `MarketplacePlatform` from the shared vocabulary module. */
 export type MarketStorePlatform = MarketplacePlatform;
@@ -68,7 +72,7 @@ export function parseMypTotalCount(html: string): number | null {
   }
 
   const infiniteScrollMatch = html.match(
-    /ProdutoScrollInfinito\([^,]+,[^,]+,\s*(\d+)\s*,\s*30\)/i
+    /ProdutoScrollInfinito\([\s\S]*?,\s*(\d+)\s*,\s*\d+\s*\)/i
   );
 
   if (infiniteScrollMatch?.[1]) {
@@ -265,7 +269,8 @@ export async function checkMarketStores(
   database?: MarketplaceDatabase,
   customFetch = fetch
 ): Promise<MarketStoreCheckReport> {
-  const stores = (await getEnabledMarketStores(database)) as EnabledMarketStore[];
+  const exclusionFilters = readExcludedMarketFilters();
+  const stores = ((await getEnabledMarketStores(database)) as EnabledMarketStore[]).filter((store) => !isMarketStoreExcluded(store, exclusionFilters));
   const checkedAt = new Date();
   const results: MarketStoreCheckResult[] = [];
 

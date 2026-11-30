@@ -296,6 +296,46 @@ describe("checkMarketStores resilience", () => {
   });
 
   describe("LigaStore count poll handling", () => {
+    it("skips excluded platforms and stores via EXCLUDED_PLATFORMS / EXCLUDED_STORES without fetching", async () => {
+      const { db } = await createTestDb();
+      await db.update(schema.marketStores).set({ enabled: false });
+
+      await db.insert(schema.marketStores).values([
+        {
+          id: "brandao",
+          platform: "liga_store",
+          name: "Brandao TCG",
+          baseUrl: "https://www.brandaocardgame.com.br",
+          tcgId: "21",
+          enabled: true,
+          lastCount: 5,
+        },
+        {
+          id: "lootcards",
+          platform: "lootcards",
+          name: "Lootcards",
+          baseUrl: "https://lootcards.store",
+          tcgId: "grandarchive",
+          enabled: true,
+          lastCount: 100,
+        },
+      ]);
+
+      process.env.EXCLUDED_PLATFORMS = "liga_store";
+      try {
+        const mockFetch = vi.fn().mockResolvedValue({
+          ok: true,
+          text: async () => JSON.stringify({ total: 100, cards: [] }),
+        });
+
+        const report = await checkMarketStores(db, mockFetch as any);
+        expect(report.stores.map((s) => s.storeId)).toEqual(["lootcards"]);
+        expect(mockFetch).toHaveBeenCalledTimes(1);
+      } finally {
+        delete process.env.EXCLUDED_PLATFORMS;
+      }
+    });
+
     it("skips TabletopSorocaba from 5-minute Count Poll because stock filter is broken", async () => {
       const { db } = await createTestDb();
       await db.update(schema.marketStores).set({ enabled: false });

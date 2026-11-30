@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { checkMarketStores } from "../src/services/market-check";
+import { getBackedOffStoreIds } from "../src/services/market-store-backoff";
 import { db } from "../src/db";
 import { runMigrations } from "../src/db/init";
 import { ensureDefaultUserAndSeed } from "../src/services/seed";
@@ -30,6 +31,14 @@ function runSync(storeId?: string): Promise<void> {
   const args = ["exec", "tsx", "scripts/sync-market.ts"];
   if (storeId) {
     args.push("--store", storeId);
+  } else {
+    const backedOff = getBackedOffStoreIds(Date.now());
+    if (backedOff.length > 0) {
+      console.log(
+        `[sync-daemon] Skipping backed-off stores in periodic full sync: ${backedOff.join(", ")}`
+      );
+      args.push("--exclude-stores", backedOff.join(","));
+    }
   }
 
   const target = storeId ? `store "${storeId}"` : "all stores";

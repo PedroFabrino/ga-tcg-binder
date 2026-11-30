@@ -187,13 +187,13 @@ describe("syncGlobalMarketplace listing parity", () => {
     const firstFetch = vi.fn(async () => new Response(pageHtml([CARD_A, CARD_B], 2)));
     await syncGlobalMarketplace(db, firstFetch as unknown as typeof fetch);
 
-    // 2260 items = 76 pages, which exceeds the 75-page ceiling.
+    // 4530 items = 151 pages, which exceeds the 150-page ceiling.
     const truncatedFetch = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url.includes("/produto/load-more")) {
         return new Response("", { status: 200 });
       }
-      return new Response(pageHtml([CARD_A], 2260));
+      return new Response(pageHtml([CARD_A], 4530));
     });
 
     const result = await syncGlobalMarketplace(
@@ -330,5 +330,47 @@ describe("syncGlobalMarketplace listing parity", () => {
       CARD_A.itemId,
       CARD_B.itemId,
     ]);
+  });
+
+  it("parses dynamic 20-item page size from ProdutoScrollInfinito and scans past 75 pages", async () => {
+    const { db } = await createTestDb();
+    await seedCatalog(db);
+    await db.delete(marketCards);
+    clearMypSyncCheckpoint();
+
+    // 1600 items at 20 per page = 80 pages (exceeds old 75-page cap)
+    const p1WithScroll = `
+      <div class="summary"><strong>1600</strong> itens encontrados.</div>
+      <script>ProdutoScrollInfinito(baseUrl,{"marca":"grandarchive","ProdutoSearch":{"exibirSomenteVenda":"1"}},1600,20)</script>
+      ${Array.from({ length: 20 }, (_, i) =>
+        cardBlock({ ...CARD_A, itemId: `grandarchive_alc_p1_${i}` })
+      ).join("\n")}
+    `;
+
+    const requestedPages: number[] = [];
+    const customFetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/produto/load-more")) {
+        const match = url.match(/page=(\d+)/);
+        const page = match ? Number(match[1]) : 0;
+        requestedPages.push(page);
+        const itemsHtml = Array.from({ length: 20 }, (_, i) =>
+          cardBlock({ ...CARD_B, itemId: `grandarchive_alc_p${page}_${i}` })
+        ).join("\n");
+        return new Response(JSON.stringify({ success: true, html: itemsHtml }), { status: 200 });
+      }
+      return new Response(p1WithScroll, { status: 200 });
+    });
+
+    const result = await syncGlobalMarketplace(db, {
+      customFetch: customFetch as unknown as typeof fetch,
+      retryDelayMs: 1,
+    });
+
+    expect(requestedPages).toHaveLength(79);
+    expect(requestedPages[0]).toBe(2);
+    expect(requestedPages[requestedPages.length - 1]).toBe(80);
+    expect(result.complete).toBe(true);
+    expect(result.totalSynced).toBe(1600);
   });
 });

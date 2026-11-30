@@ -22,6 +22,7 @@ describe("market-request-helper", () => {
       expect(isCloudflareChallenge('<script src="https://challenges.cloudflare.com/turnstile"></script>')).toBe(true);
       expect(isCloudflareChallenge('<div id="challenge-running">Checking your browser</div>')).toBe(true);
       expect(isCloudflareChallenge("<h1>Attention Required! | Cloudflare</h1>")).toBe(true);
+      expect(isCloudflareChallenge("<h1>Sorry, you have been blocked</h1>")).toBe(true);
       expect(isCloudflareChallenge('<form id="challenge-form">')).toBe(true);
     });
 
@@ -277,6 +278,24 @@ describe("market-request-helper", () => {
       executeSpy.mockRestore();
       delete process.env.LIGA_COOKIE_TABLETOPSOROCABA;
       delete process.env.LIGA_UA_TABLETOPSOROCABA;
+    });
+
+    it("fails fast after 1 attempt on HTTP 403 when FlareSolverr is unavailable", async () => {
+      const mockFetch = vi.fn().mockResolvedValue({
+        ok: false,
+        status: 403,
+      });
+
+      await expect(
+        fetchWithRetry("https://store.example/items", {
+          storeId: "brandao",
+          maxRetries: 3,
+          retryDelayMs: 1,
+          customFetch: mockFetch as unknown as typeof fetch,
+        })
+      ).rejects.toThrow(/Failed to fetch https:\/\/store\.example\/items after 1 attempt\(s\)/);
+
+      expect(mockFetch).toHaveBeenCalledTimes(1);
     });
   });
 });

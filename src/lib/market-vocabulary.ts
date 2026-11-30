@@ -82,3 +82,50 @@ export interface ExternalListingIdentity {
   itemId: string | null;
   rawName: string;
 }
+
+export interface MarketStoreExclusionFilters {
+  platforms: Set<string>;
+  storeIds: Set<string>;
+}
+
+function parseCsvLowerSet(raw: string | undefined): Set<string> {
+  if (!raw) {
+    return new Set();
+  }
+  return new Set(
+    raw
+      .split(",")
+      .map((value) => value.trim().toLowerCase())
+      .filter(Boolean)
+  );
+}
+
+/**
+ * Reads comma-separated `EXCLUDED_PLATFORMS` (e.g. `liga_store`) and
+ * `EXCLUDED_STORES` (e.g. `brandao,lastplace`) from the environment.
+ */
+export function readExcludedMarketFilters(
+  env: Record<string, string | undefined> = process.env
+): MarketStoreExclusionFilters {
+  return {
+    platforms: parseCsvLowerSet(env.EXCLUDED_PLATFORMS),
+    storeIds: parseCsvLowerSet(env.EXCLUDED_STORES),
+  };
+}
+
+/**
+ * Returns true if the store matches either an excluded platform or an excluded
+ * store ID (case-insensitive).
+ */
+export function isMarketStoreExcluded(
+  store: { id: string; platform: string },
+  filters: {
+    platforms: ReadonlySet<string>;
+    storeIds: ReadonlySet<string>;
+  }
+): boolean {
+  return (
+    filters.platforms.has(store.platform.toLowerCase()) ||
+    filters.storeIds.has(store.id.toLowerCase())
+  );
+}

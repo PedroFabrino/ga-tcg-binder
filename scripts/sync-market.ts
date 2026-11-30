@@ -19,6 +19,21 @@ function readStoreIdArgument(args: string[]): string | undefined {
   return storeId;
 }
 
+function readExcludeStoresArgument(args: string[]): string[] {
+  const flagIndex = args.indexOf("--exclude-stores");
+  if (flagIndex === -1) {
+    return [];
+  }
+  const raw = args[flagIndex + 1];
+  if (!raw || raw.startsWith("--")) {
+    throw new Error("Expected a comma-separated store id list after --exclude-stores");
+  }
+  return raw
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean);
+}
+
 async function main() {
   if (process.env.SKIP_DB_INIT !== "1") {
     console.log("=== Initializing Database Schema & Stores ===");
@@ -27,8 +42,14 @@ async function main() {
     console.log("Schema initialized successfully.");
   }
 
-  const requestedStoreId = readStoreIdArgument(process.argv.slice(2));
-  await runMarketSync({ storeId: requestedStoreId, database: db });
+  const args = process.argv.slice(2);
+  const requestedStoreId = readStoreIdArgument(args);
+  const excludeStoreIds = readExcludeStoresArgument(args);
+  await runMarketSync({
+    storeId: requestedStoreId,
+    excludeStoreIds,
+    database: db,
+  });
 }
 
 main().catch((err) => {

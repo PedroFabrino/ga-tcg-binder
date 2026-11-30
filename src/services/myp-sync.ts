@@ -23,6 +23,7 @@ import { unwrapFlareSolverrResponse } from "./market-request-helper";
 export interface MypSyncCheckpoint {
   page: number;
   observedTotal: number;
+  pageSize?: number;
   parsedItems: ParsedMypItem[];
   savedAt: number;
 }
@@ -51,7 +52,8 @@ export interface GlobalMarketplaceSyncResult {
 const MYP_PAGE_1_URL =
   "https://mypcards.com/grandarchive?ProdutoSearch%5BexibirSomenteVenda%5D=1";
 
-const MAX_SAFE_PAGES = 75;
+const MAX_SAFE_PAGES = 150;
+const DEFAULT_PAGE_SIZE = 30;
 const DEFAULT_CHECKPOINT_FILE = path.join(process.cwd(), ".scratch", "myp-sync-checkpoint.json");
 const MAX_CHECKPOINT_AGE_MS = 12 * 60 * 60 * 1000;
 
@@ -167,28 +169,39 @@ export async function syncGlobalMarketplace(
 
   let parsedItems: ParsedMypItem[] = [];
   let observedTotal: number | null = null;
+  let pageSize = DEFAULT_PAGE_SIZE;
   let startPage = 2;
 
   if (resuming && existingCheckpoint) {
     parsedItems = [...existingCheckpoint.parsedItems];
     observedTotal = existingCheckpoint.observedTotal;
+    pageSize = existingCheckpoint.pageSize && existingCheckpoint.pageSize > 0
+      ? existingCheckpoint.pageSize
+      : DEFAULT_PAGE_SIZE;
     startPage = options.startPage ?? existingCheckpoint.page;
   } else {
     // 1. Fetch Page 1 of Grand Archive in-stock catalog
     const p1Html = await fetchMypText(MYP_PAGE_1_URL, customFetch);
     parsedItems = [...parseMypHtml(p1Html)];
 
-    // Determine total item count to calculate required pages
-    const countMatch =
-      p1Html.match(/class=["']summary["'][^>]*><strong>(\d+)<\/strong>\s*itens/i) ||
-      p1Html.match(/ProdutoScrollInfinito\([^,]+,[^,]+,\s*(\d+)\s*,\s*30\)/i);
-    if (countMatch) {
-      observedTotal = parseInt(countMatch[1], 10) || 0;
+    // Determine total item count and page size to calculate required pages
+    const scrollMatch = p1Html.match(
+      /ProdutoScrollInfinito\([\s\S]*?,\s*(\d+)\s*,\s*(\d+)\s*\)/i
+    );
+    const summaryMatch = p1Html.match(
+      /class=["']summary["'][^>]*><strong>(\d+)<\/strong>\s*itens/i
+    );
+    if (summaryMatch || scrollMatch) {
+      observedTotal = parseInt(summaryMatch?.[1] ?? scrollMatch?.[1] ?? "0", 10) || 0;
+    }
+    if (scrollMatch?.[2]) {
+      const parsedSize = parseInt(scrollMatch[2], 10);
+      if (parsedSize > 0) pageSize = parsedSize;
     }
   }
 
   const totalItems = observedTotal ?? parsedItems.length;
-  const neededPages = totalItems > 0 ? Math.ceil(totalItems / 30) : 1;
+  const neededPages = totalItems > 0 ? Math.ceil(totalItems / pageSize) : 1;
   const truncated = neededPages > MAX_SAFE_PAGES;
   const maxPages = Math.min(neededPages, MAX_SAFE_PAGES);
 
@@ -250,6 +263,7 @@ export async function syncGlobalMarketplace(
         {
           page: p,
           observedTotal: totalItems,
+          pageSize,
           parsedItems,
           savedAt: Date.now(),
         },

@@ -40,6 +40,7 @@ export function isCloudflareChallenge(text: string): boolean {
   return (
     baseIsCloudflareChallenge(text) ||
     text.includes("Attention Required! | Cloudflare") ||
+    text.includes("Sorry, you have been blocked") ||
     text.includes('id="challenge-form"') ||
     text.includes("cf-browser-verification")
   );
@@ -279,19 +280,23 @@ export async function fetchWithRetry(
   const headers = { ...DEFAULT_BROWSER_HEADERS, ...(options?.headers || {}) };
 
   let lastError: Error | null = null;
+  let attemptsUsed = 0;
 
   for (let attempt = 1; attempt <= maxRetries; attempt += 1) {
+    attemptsUsed = attempt;
     try {
       const response = await fetchFn(url, {
         headers,
         signal: AbortSignal.timeout(timeoutMs),
       });
 
+      let blockedOrChallenged = response.status === 401 || response.status === 403;
       if (response.ok) {
         const text = await response.text();
         if (!isCloudflareChallenge(text)) {
           return text;
         }
+        blockedOrChallenged = true;
 
         console.warn(
           `[fetchWithRetry] Cloudflare challenge detected on 200 response for ${url} (attempt ${attempt}/${maxRetries})`
@@ -315,7 +320,8 @@ export async function fetchWithRetry(
       }
 
       // If challenge detected or non-2xx status, try FlareSolverr if enabled
-      if (solveCloudflare && process.env.FLARESOLVERR_URL) {
+      const canSolve = solveCloudflare && Boolean(process.env.FLARESOLVERR_URL);
+      if (canSolve) {
         console.log(`[fetchWithRetry] Attempting FlareSolverr solve for ${url}...`);
         const solvedHtml = await solveWithFlareSolverr(url, {
           customFetch: options?.customFetch,
@@ -330,6 +336,9 @@ export async function fetchWithRetry(
       lastError = new Error(
         `Request returned HTTP ${response.status} or Cloudflare challenge for ${url}`
       );
+      if (blockedOrChallenged && !canSolve) {
+        break;
+      }
     } catch (err: unknown) {
       if (isSessionExpiredError(err)) {
         throw err;
@@ -374,6 +383,6 @@ export async function fetchWithRetry(
   }
 
   throw new Error(
-    `Failed to fetch ${url} after ${maxRetries} attempt(s): ${lastError?.message || "Unknown error"}`
+    `Failed to fetch ${url} after ${attemptsUsed || maxRetries} attempt(s): ${lastError?.message || "Unknown error"}`
   );
 }

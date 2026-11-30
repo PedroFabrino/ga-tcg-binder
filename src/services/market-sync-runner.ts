@@ -20,7 +20,9 @@ import { deliverDiscordNotifications } from "./discord-market-notifier";
 import { dispatchDealAlerts } from "./discord-deal-notifier";
 import {
   DISCORD_DM_DESTINATION,
+  isMarketStoreExcluded,
   readDealAlertDestinations,
+  readExcludedMarketFilters,
 } from "../lib/market-vocabulary";
 
 export interface MarketSyncResult {
@@ -48,13 +50,34 @@ async function notifyMarketChanges(
 
 export async function runMarketSync(options: {
   storeId?: string;
+  excludeStoreIds?: Iterable<string>;
   database: MarketplaceDatabase;
 }): Promise<MarketSyncResult> {
   const database = options.database;
   const enabledStores = await getEnabledMarketStores(database);
-  const stores = options.storeId
-    ? enabledStores.filter((store) => store.id === options.storeId)
-    : enabledStores;
+  let stores: typeof enabledStores;
+
+  if (options.storeId) {
+    stores = enabledStores.filter((store) => store.id === options.storeId);
+  } else {
+    const envFilters = readExcludedMarketFilters();
+    const extraExcluded = new Set(
+      Array.from(options.excludeStoreIds ?? [], (id) => id.trim().toLowerCase()).filter(Boolean)
+    );
+    const skippedIds: string[] = [];
+    stores = enabledStores.filter((store) => {
+      const excluded =
+        isMarketStoreExcluded(store, envFilters) ||
+        extraExcluded.has(store.id.toLowerCase());
+      if (excluded) {
+        skippedIds.push(store.id);
+      }
+      return !excluded;
+    });
+    if (skippedIds.length > 0) {
+      console.log(`Skipping excluded marketplace stores: ${skippedIds.join(", ")}`);
+    }
+  }
 
   if (options.storeId && stores.length === 0) {
     throw new Error(`Enabled marketplace store "${options.storeId}" was not found.`);

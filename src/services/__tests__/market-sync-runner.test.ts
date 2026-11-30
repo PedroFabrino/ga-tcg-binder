@@ -214,4 +214,60 @@ describe("market-sync-runner", () => {
     });
     expect(result.stores).toEqual([{ storeId: "lastplace", status: "success" }]);
   });
+
+  it("skips stores matching EXCLUDED_PLATFORMS or excludeStoreIds while honoring explicit storeId", async () => {
+    const mypSpy = vi.spyOn(mypSyncModule, "syncGlobalMarketplace").mockResolvedValue({
+      totalCount: 10,
+      totalSynced: 10,
+      matchedCount: 10,
+      unmatchedCount: 0,
+      complete: true,
+    });
+    const ligaSpy = vi.spyOn(ligaSyncModule, "syncLigaStore").mockResolvedValue({
+      storeName: "Brandão Card Game",
+      totalSynced: 2,
+      matchedCount: 2,
+      unmatchedCount: 0,
+      enrichedCount: 0,
+    });
+    const lootSpy = vi.spyOn(lootcardsSyncModule, "syncLootcards").mockResolvedValue({
+      totalSynced: 2,
+      matchedCount: 2,
+      unmatchedCount: 0,
+      enrichedCount: 0,
+    });
+    vi.spyOn(marketNotificationsModule, "writeMarketNotifications").mockResolvedValue(0);
+    vi.spyOn(discordMarketNotifierModule, "deliverDiscordNotifications").mockResolvedValue({
+      disabled: true,
+      attempted: 0,
+      delivered: 0,
+    });
+    vi.spyOn(discordDealNotifierModule, "dispatchDealAlerts").mockResolvedValue({
+      matched: 0,
+      sent: 0,
+    });
+
+    process.env.EXCLUDED_PLATFORMS = "liga_store";
+    try {
+      const result = await runMarketSync({
+        excludeStoreIds: ["lootcards"],
+        database: testDb,
+      });
+
+      expect(result.stores).toEqual([{ storeId: "myp", status: "success" }]);
+      expect(mypSpy).toHaveBeenCalledTimes(1);
+      expect(ligaSpy).not.toHaveBeenCalled();
+      expect(lootSpy).not.toHaveBeenCalled();
+
+      // Explicit storeId still runs even when platform is excluded
+      const explicitResult = await runMarketSync({
+        storeId: "brandao",
+        database: testDb,
+      });
+      expect(explicitResult.stores).toEqual([{ storeId: "brandao", status: "success" }]);
+      expect(ligaSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      delete process.env.EXCLUDED_PLATFORMS;
+    }
+  });
 });
