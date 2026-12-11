@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Grand Archive TCG - MyP Watchlist Auto-Sync & Fulfillment Bridge
 // @namespace    https://github.com/PedroFabrino/ga-tcg-binder
-// @version      1.7.0
+// @version      1.7.1
 // @description  Auditable bridge for Grand Archive TCG: syncs deck shortages with your MyPCards.com Quero list, and provides an on-page fulfillment pick list & buyer pack assistant for pending orders on /vendas.
 // @author       Grand Archive TCG Collector
 // @match        https://mypcards.com/*
@@ -16,7 +16,11 @@
   const APP_URL_PREFIX = "#ga_app_url=";
   const FULFILLMENT_BRIDGE_PREFIX = "#ga_fulfillment_bridge=";
   const FULFILLMENT_STORAGE_KEY = "ga_fulfillment_bridge_v1";
-  const DEFAULT_APP_URL = "https://ga-tcg-binder-7dnicdb0m-fabrinos-projects.vercel.app";
+  const DEFAULT_APP_URL = "https://ga-tcg-binder.vercel.app";
+
+  function normalizeAppUrl(url) {
+    return String(url || "").trim().replace(/\/+$/, "");
+  }
   const rawHash = window.location.hash || "";
 
   if (rawHash.startsWith(FULFILLMENT_BRIDGE_PREFIX)) {
@@ -24,6 +28,7 @@
       const jsonStr = decodeURIComponent(rawHash.slice(FULFILLMENT_BRIDGE_PREFIX.length));
       const bridge = JSON.parse(jsonStr);
       if (bridge && bridge.appUrl) {
+        bridge.appUrl = normalizeAppUrl(bridge.appUrl);
         localStorage.setItem(FULFILLMENT_STORAGE_KEY, JSON.stringify(bridge));
         localStorage.setItem("ga_app_url", bridge.appUrl);
       }
@@ -35,7 +40,7 @@
 
   if (rawHash.startsWith(APP_URL_PREFIX)) {
     try {
-      const passedUrl = decodeURIComponent(rawHash.slice(APP_URL_PREFIX.length));
+      const passedUrl = normalizeAppUrl(decodeURIComponent(rawHash.slice(APP_URL_PREFIX.length)));
       if (passedUrl.startsWith("http")) {
         localStorage.setItem("ga_app_url", passedUrl);
       }
@@ -77,13 +82,14 @@
     }
 
     const {
-      appUrl = "http://localhost:3000",
+      appUrl: rawAppUrl = "http://localhost:3000",
       userId,
       syncToken,
       pendingAdds = [],
       pendingUpdates = [],
       pendingRemoves = [],
     } = payload;
+    const appUrl = normalizeAppUrl(rawAppUrl) || DEFAULT_APP_URL;
 
     if (!pendingAdds.length && !pendingUpdates.length && !pendingRemoves.length) {
       console.log("[GA Watchlist Bridge] No pending watchlist mutations found.");
@@ -926,7 +932,8 @@
       if (stored) bridge = JSON.parse(stored);
     } catch (e) {}
 
-    const appUrl = (bridge && bridge.appUrl) || localStorage.getItem("ga_app_url") || DEFAULT_APP_URL;
+    const appUrl =
+      normalizeAppUrl((bridge && bridge.appUrl) || localStorage.getItem("ga_app_url")) || DEFAULT_APP_URL;
     const headers = { "Content-Type": "application/json" };
     if (bridge && bridge.userId && bridge.token) {
       headers["X-GA-User-Id"] = bridge.userId;
