@@ -2,13 +2,15 @@
 
 import { useMemo, useState } from "react";
 import { useSession } from "next-auth/react";
-import { CheckCircle2, Store, ExternalLink } from "lucide-react";
+import { CheckCircle2, Store, ExternalLink, Image as ImageIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ToastProvider";
 import { useTranslation } from "@/lib/i18n";
 import WatchlistSecurityModal from "./WatchlistSecurityModal";
 import WatchlistSyncBanner from "./WatchlistSyncBanner";
 import ShortageCardRow from "./ShortageCardRow";
 import ShortageQuickAddModal from "./ShortageQuickAddModal";
+import ShortageImageExportModal from "./ShortageImageExportModal";
 import ShortageFiltersBar, { type GroupMode } from "./ShortageFiltersBar";
 import { partitionPendingWatchlistItems } from "@/services/watchlist-policy";
 import type {
@@ -43,6 +45,7 @@ export default function AllShortagesView({
   const [showSecurityModal, setShowSecurityModal] = useState(false);
   const [syncingAutomated, setSyncingAutomated] = useState(false);
   const [quickAddCard, setQuickAddCard] = useState<AggregatedShortageCard | null>(null);
+  const [showExportImageModal, setShowExportImageModal] = useState(false);
 
   const { pendingAdds, pendingUpdates, pendingRemoves } = useMemo(() => {
     if (!report?.cards) {
@@ -191,18 +194,33 @@ export default function AllShortagesView({
         />
       )}
 
-      <ShortageFiltersBar
-        query={query}
-        setQuery={setQuery}
-        groupMode={groupMode}
-        setGroupMode={setGroupMode}
-        selectedElements={selectedElements}
-        toggleElement={toggleElement}
-        clearElements={() => setSelectedElements([])}
-        selectedRarities={selectedRarities}
-        toggleRarity={toggleRarity}
-        clearRarities={() => setSelectedRarities([])}
-      />
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex-1">
+          <ShortageFiltersBar
+            query={query}
+            setQuery={setQuery}
+            groupMode={groupMode}
+            setGroupMode={setGroupMode}
+            selectedElements={selectedElements}
+            toggleElement={toggleElement}
+            clearElements={() => setSelectedElements([])}
+            selectedRarities={selectedRarities}
+            toggleRarity={toggleRarity}
+            clearRarities={() => setSelectedRarities([])}
+          />
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => setShowExportImageModal(true)}
+          disabled={!report?.cards?.length}
+          className="shrink-0 sm:mt-2"
+        >
+          <ImageIcon className="h-4 w-4 text-cyan-400" />
+          {t("shortages.exportImageBtn")}
+        </Button>
+      </div>
 
       {/* Main List */}
       {isAllCovered || filteredCards.length === 0 ? (
@@ -273,6 +291,14 @@ export default function AllShortagesView({
           card={quickAddCard}
           onClose={() => setQuickAddCard(null)}
           onAdded={onRefresh}
+        />
+      )}
+
+      {showExportImageModal && (
+        <ShortageImageExportModal
+          mode="aggregated"
+          cards={report?.cards || []}
+          onClose={() => setShowExportImageModal(false)}
         />
       )}
     </div>

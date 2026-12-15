@@ -24,3 +24,8 @@ Collectors use MyP Cards' *Quero / Lista de Desejos* (watchlist) to monitor out-
 ## Consequences
 - Preserves multi-tenant isolation in Turso: each opted-in Collector's watchlist mutations execute under their own isolated MyP account, while passwords remain AES-256-GCM encrypted at rest.
 - Protects manually-watched **Collector Printings** (such as Full Art or CSR cards) while ensuring all **Standard Playable Printings** of a Shortage Card are automatically watched—even at `0` market stock—and cleaned up once the Collector's **Quota** is met.
+
+## Amendment: Competitive Deck Section Scoping & Shortage Offset Warnings
+- **Competitive-Only Deck Scope (Default `true`)**: Collectors have a `watchlist_competitive_only` toggle (defaulting to `true`) that restricts Deck-derived Watchlist **Quota** calculations to Decks in the `Competitive` **Deck Section**, preventing `4Fun` brews from polluting MyP *Quero*. **Meta Staples** (`Staple Deficit`) remain an independent opt-in toggle.
+- **Two-Section Reservation Math**: Because `Competitive` Decks never share Owned Copies, Watchlist **Quota** sums all `Competitive` Deck demand concurrently (matching `shortage.ts`), while `Hard` (`peakDemand`) vs `Shared` (`totalDemand`) policies govern `4Fun` Decks only when `watchlist_competitive_only` is disabled.
+- **Store Listing Isolation + Shortage Offset Warnings**: Unclaimed **Store Listings** (`myp_cards`) remain isolated from Binder holdings in **Quota** calculations, but any Shortage Card with unclaimed Store Listings is surfaced as an orthogonal **Shortage Offset** warning on both the Shortages view (`ShortageCardRow` + `ShortageFiltersBar`) and the `WatchlistSyncBanner`.

@@ -223,7 +223,7 @@ A registered external marketplace or singles retail source (such as MyP Cards, B
 _Avoid_: External shop, merchant platform, store provider, Market Store
 
 **Quota**:
-The target copy count of a Card that a Collector aims to hold in their active Binder, governed by their configured shortage policy (Hard Shortage, Shared Shortage, or Staple Deficit).
+The target copy count of a Card that a Collector aims to hold in their active Binder, governed by their configured Deck Section scope (`Competitive` only by default, or all Decks) and shortage policy (summing non-sharing `Competitive` Deck demand, plus `4Fun` Hard Shortage, Shared Shortage, or Staple Deficit when enabled).
 _Avoid_: Target count, max copies, cap
 
 **Standard Playable Printing**:
