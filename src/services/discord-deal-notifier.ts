@@ -18,6 +18,7 @@ import {
   type MarketplaceDatabase,
 } from "../db/repositories/marketplace-repository";
 import { getDeckPartitionedWantlist } from "./collector-assistant";
+import { withStoreNames } from "./deal-alert-store-names";
 import {
   formatDealAlertChunks,
   formatDealAlertMessage,
@@ -183,7 +184,7 @@ export async function matchDealAlerts(
   }
 
   const { contexts } = await loadIdentityWantContexts(identities, dbRef);
-  return matchListingsWithContexts(contexts, listings);
+  return withStoreNames(matchListingsWithContexts(contexts, listings), dbRef);
 }
 
 /**
@@ -217,7 +218,7 @@ export async function loadAndMatchDealAlerts(
     { inStockOnly: true, cardSlugs: Array.from(neededSlugs) },
     database
   );
-  return matchListingsWithContexts(contexts, listings);
+  return withStoreNames(matchListingsWithContexts(contexts, listings), database);
 }
 
 export interface DealAlertTransport {
