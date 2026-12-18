@@ -221,6 +221,9 @@ export const enCatalog = {
     noResults: "No cards match your search",
     loadingCatalog: "Loading catalog...",
     loadError: "Failed to load catalog",
+    addToWantlist: "Add {cardName} to wantlist",
+    wantlistAddSuccess: "Added {cardName} to your wantlist ({quantity} wanted)",
+    wantlistAddError: "Could not add the card to your wantlist",
     },
     decks: {
     title: "My Decks",
@@ -1211,6 +1214,9 @@ export const ptBRCatalog: TranslationCatalog = {
     noResults: "Nenhuma carta corresponde à sua busca",
     loadingCatalog: "Carregando catálogo...",
     loadError: "Falha ao carregar catálogo",
+    addToWantlist: "Adicionar {cardName} à Wantlist",
+    wantlistAddSuccess: "{cardName} adicionada à sua Wantlist ({quantity} desejadas)",
+    wantlistAddError: "Não foi possível adicionar a carta à sua Wantlist",
     },
     decks: {
     title: "Meus Decks",

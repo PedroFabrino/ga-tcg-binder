@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, Check, Sparkles, Gem, Layers, Flame } from "lucide-react";
+import { Plus, Check, Sparkles, Gem, Layers, Flame, Heart } from "lucide-react";
 import TiltCard from "@/components/TiltCard";
 import { CardArt, ElementBadge, RarityGem } from "@/components/common";
 import { formatPopulation, getElementClass } from "@/lib/elements";
@@ -42,10 +42,17 @@ export interface CatalogCardData {
   editions: Edition[];
 }
 
-export default function CatalogCard({ card, onAdd }: { card: CatalogCardData; onAdd: (ed: Edition, foil: boolean) => Promise<boolean> }) {
+interface CatalogCardProps {
+  card: CatalogCardData;
+  onAdd: (ed: Edition, foil: boolean) => Promise<boolean>;
+  onAddWant: () => Promise<boolean>;
+}
+
+export default function CatalogCard({ card, onAdd, onAddWant }: CatalogCardProps) {
   const { t } = useTranslation();
   const [selected, setSelected] = useState(0);
   const [added, setAdded] = useState<string | null>(null);
+  const [wanted, setWanted] = useState(false);
   const ed = card.editions[selected];
 
   const add = async (foil: boolean) => {
@@ -54,6 +61,13 @@ export default function CatalogCard({ card, onAdd }: { card: CatalogCardData; on
     if (ok) {
       setAdded(foil ? "foil" : "normal");
       setTimeout(() => setAdded(null), 1600);
+    }
+  };
+
+  const addWant = async () => {
+    if (await onAddWant()) {
+      setWanted(true);
+      setTimeout(() => setWanted(false), 1600);
     }
   };
 
@@ -195,6 +209,16 @@ export default function CatalogCard({ card, onAdd }: { card: CatalogCardData; on
                 className={`flex items-center justify-center rounded-lg px-2.5 py-1.5 transition-all active:scale-95 ${added === "foil" ? "bg-emerald-500 text-slate-950" : "foil-chip hover:brightness-110"}`}
               >
                 {added === "foil" ? <Check className="h-3 w-3" /> : <Sparkles className="h-3 w-3" />}
+              </button>
+              <button
+                onClick={addWant}
+                aria-label={t("catalog.addToWantlist", { cardName: card.name })}
+                title={t("catalog.addToWantlist", { cardName: card.name })}
+                className={`flex items-center justify-center rounded-lg border px-2.5 py-1.5 transition-all active:scale-95 ${
+                  wanted ? "border-rose-400 bg-rose-500 text-slate-950" : "border-rose-400/30 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20"
+                }`}
+              >
+                {wanted ? <Check className="h-3 w-3" /> : <Heart className="h-3 w-3" />}
               </button>
             </div>
           </div>

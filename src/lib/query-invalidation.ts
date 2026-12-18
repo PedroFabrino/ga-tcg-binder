@@ -18,3 +18,11 @@ export async function invalidateCollectionQueries(queryClient: QueryClient) {
     queryClient.invalidateQueries({ queryKey: catalogKeys.all }),
   ]);
 }
+
+/** Personal wants feed the Sets "Personal Wants" target and shortage views. */
+export async function invalidateWantlistQueries(queryClient: QueryClient) {
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: setsKeys.all }),
+    queryClient.invalidateQueries({ queryKey: deckKeys.shortagesPrefix() }),
+  ]);
+}
