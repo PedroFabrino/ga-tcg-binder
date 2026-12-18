@@ -11,6 +11,7 @@ import { getGlobalMarketReport } from "@/services/marketplace";
 import { syncGlobalMarketplace } from "@/services/myp-sync";
 import { syncLigaStore } from "@/services/ligastore-sync";
 import { syncLootcards } from "@/services/lootcards-sync";
+import { syncBauDaLiliana } from "@/services/baudaliliana-sync";
 
 interface MarketSyncStats {
   totalSynced: number;
@@ -88,6 +89,13 @@ export async function POST(req: NextRequest) {
           console.warn(`[Lootcards Sync Failed for ${store.id}]`, err);
           warning = "LOOTCARDS_SYNC_FAILED";
         }
+      } else if (store.platform === "baudaliliana") {
+        try {
+          addStats(stats, await syncBauDaLiliana({ storeId: store.id, database: db }));
+        } catch (err: unknown) {
+          console.warn(`[Baú da Liliana Sync Failed for ${store.id}]`, err);
+          warning = "BAUDALILIANA_SYNC_FAILED";
+        }
       } else if (store.platform === "myp") {
         addStats(stats, await syncGlobalMarketplace(db));
       } else {
@@ -101,10 +109,12 @@ export async function POST(req: NextRequest) {
       const mypStores = enabledStores.filter((s) => s.platform === "myp");
       const ligaStores = enabledStores.filter((s) => s.platform === "liga_store");
       const lootcardsStores = enabledStores.filter((s) => s.platform === "lootcards");
+      const bauStores = enabledStores.filter((s) => s.platform === "baudaliliana");
 
       const mypTotals = emptyStats();
       const ligaTotals = emptyStats();
       const lootTotals = emptyStats();
+      const bauTotals = emptyStats();
 
       await Promise.all([
         (async () => {
@@ -135,11 +145,21 @@ export async function POST(req: NextRequest) {
             }
           }
         })(),
+        (async () => {
+          for (const store of bauStores) {
+            try {
+              addStats(bauTotals, await syncBauDaLiliana({ storeId: store.id, database: db }));
+            } catch (err: unknown) {
+              console.warn(`[Baú da Liliana Sync Failed for ${store.id} in All Stores]`, err);
+            }
+          }
+        })(),
       ]);
 
       addStats(stats, mypTotals);
       addStats(stats, ligaTotals);
       addStats(stats, lootTotals);
+      addStats(stats, bauTotals);
     }
 
     const updatedReport = await getGlobalMarketReport(userId, db, requestedStoreId);

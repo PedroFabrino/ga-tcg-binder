@@ -5,6 +5,7 @@ updateStoreLatestCardRefId,
 type MarketplaceDatabase,
 } from "../db/repositories/marketplace-repository";
 import { parseLootcardsTotalCount, parseLootcardsLatestCardRefId } from "./lootcards-parser";
+import { buildBauDaLilianaStockUrl, parseBauDaLilianaStockSummary } from "./baudaliliana-parser";
 import { fetchMarketHtml } from "./market-fetch";
 import { executeStoreFetch, loadStoreSession } from "./store-session";
 import {
@@ -133,6 +134,15 @@ async function fetchStoreObservation(
       count: parseLootcardsTotalCount(jsonText),
       latestCardRefId: parseLootcardsLatestCardRefId(jsonText),
     };
+  }
+
+  // Baú da Liliana (ADR-0033): one per-set stock summary gives the count and a
+  // fingerprint that also changes when stock moves between sets.
+  if (store.platform === "baudaliliana") {
+    const summary = parseBauDaLilianaStockSummary(
+      await fetchMarketHtml(buildBauDaLilianaStockUrl(store.baseUrl ?? undefined), customFetch)
+    );
+    return { count: summary?.count ?? null, latestCardRefId: summary?.fingerprint ?? null };
   }
 
   // LigaStore (ADR-0027): poll stores with working stock filters using session if available.
@@ -326,25 +336,8 @@ export async function checkMarketStores(
     const countChanged = observedCount !== store.lastCount;
     
     let latestCardRefId: string | null = observation.latestCardRefId;
-    let latestCardChanged = false;
-    
-    if (store.platform === "myp" || store.platform === "liga_store") {
-      latestCardChanged = await applyLatestCardChange(
-        store,
-        latestCardRefId,
-        database
-      );
-    } else if (store.platform === "lootcards") {
-      try {
-        latestCardChanged = await applyLatestCardChange(
-          store,
-          latestCardRefId,
-          database
-        );
-      } catch (err) {
-        warnLatestCardCheckFailure(store, err);
-      }
-    }
+    // applyLatestCardChange already warns on persistence failures.
+    const latestCardChanged = await applyLatestCardChange(store, latestCardRefId, database);
     
     const changed = countChanged || latestCardChanged;
     

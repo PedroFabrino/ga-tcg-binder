@@ -1,7 +1,8 @@
 /**
  * Market Sync runner: the market-store scope of the sync system.
  *
- * Crawls every enabled Marketplace Store (MyP, Lootcards, LigaStore), writes the
+ * Crawls every enabled Marketplace Store (MyP, Lootcards, LigaStore, Baú da
+ * Liliana), writes the
  * Notification Outbox and delivers Discord notifications per store, then
  * dispatches Deal Alerts exactly once after all stores have synced. The daily
  * `runFullSyncPipeline` does not dispatch Deal Alerts, so a collector never
@@ -15,6 +16,7 @@ import {
 import { syncGlobalMarketplace } from "./myp-sync";
 import { syncLootcards } from "./lootcards-sync";
 import { syncLigaStore } from "./ligastore-sync";
+import { syncBauDaLiliana } from "./baudaliliana-sync";
 import { writeMarketNotifications } from "./market-notifications";
 import { deliverDiscordNotifications } from "./discord-market-notifier";
 import { dispatchDealAlerts } from "./discord-deal-notifier";
@@ -28,6 +30,22 @@ import {
 export interface MarketSyncResult {
   stores: { storeId: string; status: "success" | "failed"; error?: string }[];
   dealAlerts: { matched: number; sent: number } | null;
+}
+
+interface StoreSyncStats {
+  totalSynced: number;
+  matchedCount: number;
+  unmatchedCount: number;
+  enrichedCount: number;
+}
+
+function logStoreSyncStats(stats: StoreSyncStats, startTime: number): void {
+  const durationSec = ((Date.now() - startTime) / 1000).toFixed(1);
+  console.log(`- Total Synced: ${stats.totalSynced}`);
+  console.log(`- Matched: ${stats.matchedCount}`);
+  console.log(`- Unmatched: ${stats.unmatchedCount}`);
+  console.log(`- Enriched: ${stats.enrichedCount}`);
+  console.log(`- Duration: ${durationSec}s`);
 }
 
 async function notifyMarketChanges(
@@ -93,14 +111,16 @@ export async function runMarketSync(options: {
   const mypStores = stores.filter((s) => s.platform === "myp");
   const ligaStores = stores.filter((s) => s.platform === "liga_store");
   const lootcardsStores = stores.filter((s) => s.platform === "lootcards");
+  const bauStores = stores.filter((s) => s.platform === "baudaliliana");
   const otherStores = stores.filter(
-    (s) => !["myp", "liga_store", "lootcards"].includes(s.platform)
+    (s) => !["myp", "liga_store", "lootcards", "baudaliliana"].includes(s.platform)
   );
 
   const pipelines = [
     mypStores,
     ligaStores,
     lootcardsStores,
+    bauStores,
     otherStores,
   ].filter((group) => group.length > 0);
 
@@ -138,24 +158,20 @@ export async function runMarketSync(options: {
         }
       } else if (store.platform === "lootcards") {
         const stats = await syncLootcards({ storeId: store.id, database });
-        const durationSec = ((Date.now() - startTime) / 1000).toFixed(1);
-        console.log(`- Total Synced: ${stats.totalSynced}`);
-        console.log(`- Matched: ${stats.matchedCount}`);
-        console.log(`- Unmatched: ${stats.unmatchedCount}`);
-        console.log(`- Enriched: ${stats.enrichedCount}`);
-        console.log(`- Duration: ${durationSec}s`);
+        logStoreSyncStats(stats, startTime);
 
         await queueDiscordNotification(store.id);
       } else if (store.platform === "liga_store") {
         const stats = await syncLigaStore({ storeId: store.id, database });
-        const durationSec = ((Date.now() - startTime) / 1000).toFixed(1);
-        console.log(`- Total Synced: ${stats.totalSynced}`);
-        console.log(`- Matched: ${stats.matchedCount}`);
-        console.log(`- Unmatched: ${stats.unmatchedCount}`);
-        console.log(`- Enriched: ${stats.enrichedCount}`);
-        console.log(`- Duration: ${durationSec}s`);
+        logStoreSyncStats(stats, startTime);
 
         await queueDiscordNotification(store.id);
+      } else if (store.platform === "baudaliliana") {
+        const stats = await syncBauDaLiliana({ storeId: store.id, database });
+        logStoreSyncStats(stats, startTime);
+
+        // First run records a baseline instead of announcing the whole catalog.
+        await queueDiscordNotification(store.id, true);
       } else {
         console.warn(`Skipping unknown platform ${store.platform} for store ${store.id}.`);
         return;

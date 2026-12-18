@@ -1,8 +1,9 @@
 /**
  * Platform adapters for the Market Crawl engine.
  *
- * MyP and Lootcards both read the same underlying Grand Archive Cards and
- * Printings, so their parsers map to the same normalized `CrawledListing`.
+ * MyP, Lootcards and Baú da Liliana all read the same underlying Grand Archive
+ * Cards and Printings, so their parsers map to the same normalized
+ * `CrawledListing`.
  * LigaStore is retired (ADR-0025) and has no adapter here.
  */
 
@@ -17,6 +18,12 @@ import {
   type ParsedLootcardsCard,
 } from "./lootcards-parser";
 import { parseBrlPrice } from "./market-crawl";
+import {
+  bauDaLilianaItemId,
+  buildBauDaLilianaProductUrl,
+  parseBauDaLilianaCatalogResponse,
+  type ParsedBauDaLilianaListing,
+} from "./baudaliliana-parser";
 
 /** MyP item ids look like `grandarchive_doa_001`; the last segment is the number. */
 function collectorNumberFromMyPItemId(itemId: string | null | undefined): string {
@@ -60,6 +67,24 @@ export function lootcardsCardToCrawledListing(
   };
 }
 
+export function bauDaLilianaListingToCrawledListing(
+  listing: ParsedBauDaLilianaListing,
+  baseUrl?: string
+): CrawledListing {
+  return {
+    itemId: bauDaLilianaItemId(listing),
+    rawName: listing.cardName,
+    cardName: listing.cardName,
+    setPrefix: listing.setPrefix,
+    collectorNumber: listing.collectorNumber,
+    price: listing.price,
+    priceBrl: listing.priceNumeric,
+    quantity: listing.quantity,
+    isFoil: listing.finish === "foil",
+    productUrl: buildBauDaLilianaProductUrl(listing.slug, baseUrl),
+  };
+}
+
 export const mypCrawlAdapter: CrawlAdapter = {
   platform: "myp",
   parsePage: (html) => parseMypHtml(html).map(mypItemToCrawledListing),
@@ -79,4 +104,19 @@ export const lootcardsCrawlAdapter: CrawlAdapter = {
   parseLatestCardRefId: (json) => parseLootcardsLatestCardRefId(json),
   pageDelayMs: 150,
   retryDelayMs: 1000,
+};
+
+/** Baú da Liliana pages its JSON by `totalPages`, so it also exposes that. */
+export const bauDaLilianaCrawlAdapter: CrawlAdapter & {
+  parseTotalPages(json: string): number;
+} = {
+  platform: "baudaliliana",
+  parsePage: (json) =>
+    parseBauDaLilianaCatalogResponse(json).listings.map((listing) =>
+      bauDaLilianaListingToCrawledListing(listing)
+    ),
+  parseTotalCount: (json) => parseBauDaLilianaCatalogResponse(json).total,
+  parseTotalPages: (json) => parseBauDaLilianaCatalogResponse(json).totalPages,
+  pageDelayMs: 1000,
+  retryDelayMs: 3000,
 };

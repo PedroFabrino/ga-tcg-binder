@@ -54,12 +54,13 @@ export function readDealAlertDestinations(
 }
 
 /** A marketplace platform crawled by Market Sync. */
-export type MarketplacePlatform = "myp" | "liga_store" | "lootcards";
+export type MarketplacePlatform = "myp" | "liga_store" | "lootcards" | "baudaliliana";
 
 export const MARKETPLACE_PLATFORMS: readonly MarketplacePlatform[] = [
   "myp",
   "liga_store",
   "lootcards",
+  "baudaliliana",
 ];
 
 /** One character budget shared by every notification destination. */

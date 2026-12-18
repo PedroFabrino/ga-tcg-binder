@@ -89,6 +89,42 @@ describe("checkMarketStores dual change detection", () => {
     expect(storeInDb.lastCount).toBe(451);
     expect(storeInDb.lastLatestCardRefId).toBe("ed2:250");
   });
+
+  it("polls the Baú da Liliana stock summary for count and per-set fingerprint", async () => {
+    const { db } = await createTestDb();
+    await db.update(schema.marketStores).set({ enabled: false });
+    await db.insert(schema.marketStores).values({
+      id: "baudaliliana",
+      platform: "baudaliliana",
+      name: "Baú da Liliana",
+      baseUrl: "https://www.baudaliliana.com.br",
+      tcgId: "grand-archive",
+      enabled: true,
+      lastCount: 276,
+      lastLatestCardRefId: "Alchemical Revolution:142|Mortal Ambition:134",
+    });
+
+    const requestedUrls: string[] = [];
+    const mockFetch = vi.fn().mockImplementation(async (url: string) => {
+      requestedUrls.push(url);
+      return {
+        ok: true,
+        // Same total, but one card moved between sets.
+        text: async () =>
+          JSON.stringify({ bySet: { "Mortal Ambition": 135, "Alchemical Revolution": 141 } }),
+      };
+    });
+
+    const report = await checkMarketStores(db, mockFetch as unknown as typeof fetch);
+
+    expect(requestedUrls).toEqual(["https://www.baudaliliana.com.br/api/catalog/ga-stock"]);
+    const [result] = report.stores;
+    expect(result.storeId).toBe("baudaliliana");
+    expect(result.observedCount).toBe(276);
+    expect(result.latestCardRefId).toBe("Alchemical Revolution:141|Mortal Ambition:135");
+    expect(result.latestCardChanged).toBe(true);
+    expect(result.changed).toBe(true);
+  });
 });
 
 const MYP_PAGE_HTML = `
