@@ -16,9 +16,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: parsed.error }, { status: 400 });
     }
 
-    const result = await addCatalogWant(userId, parsed.data.cardSlug, parsed.data.quantity);
+    const result = await addCatalogWant(userId, parsed.data);
     if (!result.success) {
-      return NextResponse.json({ error: "Card not found in catalog" }, { status: 404 });
+      return NextResponse.json({ error: "Card or printing not found in catalog" }, { status: 404 });
     }
     return NextResponse.json(result);
   } catch (error: unknown) {

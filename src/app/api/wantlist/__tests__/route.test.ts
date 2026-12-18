@@ -16,7 +16,7 @@ vi.mock("@/db", () => ({
 }));
 
 import { createTestDb } from "@/db/test-utils";
-import { cards, users } from "@/db/schema";
+import { cards, cardEditions, users } from "@/db/schema";
 import { listPersonalWants } from "@/db/repositories/personal-wants-repository";
 import { POST } from "../route";
 
@@ -48,6 +48,17 @@ describe("POST /api/wantlist", () => {
       subtypes: "[]",
       effect: null,
     });
+    await testDb.insert(cardEditions).values([
+      {
+        id: "ed-fracturize-doa",
+        cardSlug: "fracturize",
+        setPrefix: "DOA",
+        setName: "Dawn of Ashes",
+        collectorNumber: "001",
+        rarity: 1,
+        imageUrl: "https://example.com/doa_001.jpg",
+      },
+    ]);
   });
 
   it("adds a card-level want for the signed-in collector and increments on repeat", async () => {
@@ -57,6 +68,8 @@ describe("POST /api/wantlist", () => {
       success: true,
       cardSlug: "fracturize",
       cardName: "Fracturize",
+      editionId: null,
+      foil: null,
       desiredQuantity: 1,
     });
 
@@ -66,6 +79,24 @@ describe("POST /api/wantlist", () => {
     const wants = await listPersonalWants("u-wantlist", testDb);
     expect(wants).toHaveLength(1);
     expect(wants[0]).toMatchObject({ cardSlug: "fracturize", editionId: null, foil: null, desiredQuantity: 3 });
+  });
+
+  it("saves a printing-specific want with its finish, separate from the any-printing want", async () => {
+    await POST(postRequest({ cardSlug: "fracturize" }));
+    const res = await POST(postRequest({ cardSlug: "fracturize", editionId: "ed-fracturize-doa", foil: true }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ editionId: "ed-fracturize-doa", foil: true, desiredQuantity: 1 });
+
+    const wants = await listPersonalWants("u-wantlist", testDb);
+    expect(wants).toHaveLength(2);
+    expect(wants.find((w) => w.editionId === "ed-fracturize-doa")).toMatchObject({ foil: true, setPrefix: "DOA" });
+    expect(wants.find((w) => w.editionId === null)).toMatchObject({ foil: null });
+  });
+
+  it("returns 404 when the edition is not a printing of the card", async () => {
+    const res = await POST(postRequest({ cardSlug: "fracturize", editionId: "ed-unknown", foil: false }));
+    expect(res.status).toBe(404);
+    expect(await listPersonalWants("u-wantlist", testDb)).toHaveLength(0);
   });
 
   it("returns 404 for a card that is not in the catalog", async () => {

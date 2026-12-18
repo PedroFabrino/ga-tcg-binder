@@ -15,7 +15,8 @@ import { Switch } from "@/components/ui/switch";
 import { useTranslation } from "@/lib/i18n";
 import { useCatalogQuery } from "@/hooks/queries/use-catalog-queries";
 import { useCatalogFilters } from "@/hooks/use-catalog-filters";
-import { invalidateCollectionQueries, invalidateWantlistQueries } from "@/lib/query-invalidation";
+import { invalidateCollectionQueries } from "@/lib/query-invalidation";
+import { useCatalogWantlist } from "@/hooks/use-catalog-wantlist";
 
 const ELEMENTS = ALL_ELEMENTS;
 const CLASSES = ["WARRIOR", "MAGE", "TANK", "CLERIC", "ASSASSIN", "RANGER", "TAMER"];
@@ -55,6 +56,7 @@ export default function CatalogPage() {
     keywordsMatchMode,
   } = filters;
 
+  const wantlist = useCatalogWantlist();
   const [debouncedQuery, setDebouncedQuery] = useState(query);
   const [syncing, setSyncing] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
@@ -121,28 +123,6 @@ export default function CatalogPage() {
       return true;
     } catch (e: any) {
       showToast(e.message || t("catalog.loadError"), "error");
-      return false;
-    }
-  };
-
-  const handleAddWant = async (cardSlug: string) => {
-    try {
-      const res = await fetch("/api/wantlist", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cardSlug, quantity: 1 }),
-      });
-      const resData = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(resData.error || t("catalog.wantlistAddError"));
-      await invalidateWantlistQueries(queryClient);
-      showToast(
-        t("catalog.wantlistAddSuccess", { cardName: resData.cardName, quantity: resData.desiredQuantity }),
-        "success"
-      );
-      return true;
-    } catch (e: unknown) {
-      console.warn("[catalog] add to wantlist failed", e);
-      showToast(t("catalog.wantlistAddError"), "error");
       return false;
     }
   };
@@ -322,7 +302,8 @@ export default function CatalogPage() {
                   key={card.slug}
                   card={card}
                   onAdd={(ed, foil) => handleAdd(ed, foil, card.name)}
-                  onAddWant={() => handleAddWant(card.slug)}
+                  wantlistMode={wantlist.mode}
+                  onAddWant={(req) => wantlist.addWant({ cardSlug: card.slug, ...req })}
                 />
               ))}
             </div>

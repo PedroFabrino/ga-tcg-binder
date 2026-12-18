@@ -32,6 +32,7 @@ lowPopThreshold: integer("low_pop_threshold").notNull().default(1000),
   heavilyOverpricedMultiplier: real("heavily_overpriced_multiplier").notNull().default(2.0),
   watchlistSyncToken: text("watchlist_sync_token"),
   hiddenSetUuids: text("hidden_set_uuids").notNull().default("[]"),
+  wantlistAddMode: text("wantlist_add_mode").notNull().default("ask"), // see src/lib/wantlist-add-mode.ts
   createdAt: integer("created_at", { mode: "timestamp" }).default(sql`(strftime('%s', 'now'))`),
 });
 

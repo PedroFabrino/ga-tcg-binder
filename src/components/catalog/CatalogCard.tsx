@@ -7,6 +7,8 @@ import { CardArt, ElementBadge, RarityGem } from "@/components/common";
 import { formatPopulation, getElementClass } from "@/lib/elements";
 import { CardPreviewTrigger } from "@/components/CardHoverPreview";
 import { useTranslation } from "@/lib/i18n";
+import type { WantlistAddChoice, WantlistAddMode } from "@/lib/wantlist-add-mode";
+import WantlistPrompt from "./WantlistPrompt";
 
 export interface Circulation { id: string; kind: string; population: number; foil: boolean }
 export interface Edition {
@@ -45,14 +47,16 @@ export interface CatalogCardData {
 interface CatalogCardProps {
   card: CatalogCardData;
   onAdd: (ed: Edition, foil: boolean) => Promise<boolean>;
-  onAddWant: () => Promise<boolean>;
+  wantlistMode: WantlistAddMode;
+  onAddWant: (req: { selectedEditionId: string; choice: WantlistAddChoice; alwaysUse: boolean }) => Promise<boolean>;
 }
 
-export default function CatalogCard({ card, onAdd, onAddWant }: CatalogCardProps) {
+export default function CatalogCard({ card, onAdd, wantlistMode, onAddWant }: CatalogCardProps) {
   const { t } = useTranslation();
   const [selected, setSelected] = useState(0);
   const [added, setAdded] = useState<string | null>(null);
   const [wanted, setWanted] = useState(false);
+  const [askingWant, setAskingWant] = useState(false);
   const ed = card.editions[selected];
 
   const add = async (foil: boolean) => {
@@ -64,11 +68,18 @@ export default function CatalogCard({ card, onAdd, onAddWant }: CatalogCardProps
     }
   };
 
-  const addWant = async () => {
-    if (await onAddWant()) {
+  const addWant = async (choice: WantlistAddChoice, alwaysUse = false) => {
+    if (!ed) return;
+    setAskingWant(false);
+    if (await onAddWant({ selectedEditionId: ed.id, choice, alwaysUse })) {
       setWanted(true);
       setTimeout(() => setWanted(false), 1600);
     }
+  };
+
+  const onWantClick = () => {
+    if (wantlistMode === "ask") setAskingWant((v) => !v);
+    else addWant(wantlistMode);
   };
 
   return (
@@ -193,6 +204,14 @@ export default function CatalogCard({ card, onAdd, onAddWant }: CatalogCardProps
               </div>
             )}
 
+            {askingWant && ed && (
+              <WantlistPrompt
+                printingLabel={`${ed.setPrefix} #${ed.collectorNumber}`}
+                onChoose={addWant}
+                onCancel={() => setAskingWant(false)}
+              />
+            )}
+
             <div className="flex gap-1.5">
               <button
                 onClick={() => add(false)}
@@ -211,7 +230,8 @@ export default function CatalogCard({ card, onAdd, onAddWant }: CatalogCardProps
                 {added === "foil" ? <Check className="h-3 w-3" /> : <Sparkles className="h-3 w-3" />}
               </button>
               <button
-                onClick={addWant}
+                onClick={onWantClick}
+                aria-expanded={wantlistMode === "ask" ? askingWant : undefined}
                 aria-label={t("catalog.addToWantlist", { cardName: card.name })}
                 title={t("catalog.addToWantlist", { cardName: card.name })}
                 className={`flex items-center justify-center rounded-lg border px-2.5 py-1.5 transition-all active:scale-95 ${

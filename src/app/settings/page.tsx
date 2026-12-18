@@ -13,6 +13,7 @@ import { SettingsFairnessSection } from "@/components/settings/SettingsFairnessS
 import { SettingsMypSection } from "@/components/settings/SettingsMypSection";
 import { SettingsPlaygroupSection } from "@/components/settings/SettingsPlaygroupSection";
 import { SettingsLinkedAccountsSection } from "@/components/settings/SettingsLinkedAccountsSection";
+import { SettingsWantlistSection } from "@/components/settings/SettingsWantlistSection";
 
 export default function SettingsPage() {
   const { t } = useTranslation();
@@ -87,6 +88,12 @@ export default function SettingsPage() {
             setSlightlyOverpriced={mgr.setSlightlyOverpriced}
             heavilyOverpriced={mgr.heavilyOverpriced}
             setHeavilyOverpriced={mgr.setHeavilyOverpriced}
+            loading={mgr.loading}
+          />
+
+          <SettingsWantlistSection
+            wantlistAddMode={mgr.wantlistAddMode}
+            setWantlistAddMode={mgr.setWantlistAddMode}
             loading={mgr.loading}
           />
         </div>

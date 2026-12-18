@@ -139,6 +139,10 @@ export async function updateUserSettingsService(
     updateData.heavilyOverpricedMultiplier = input.heavilyOverpricedMultiplier;
   }
 
+  if (input.wantlistAddMode !== undefined) {
+    updateData.wantlistAddMode = input.wantlistAddMode;
+  }
+
   // Shipping package configuration is private to Shipping-Capable sellers
   const currentUser = await getUserById(userId, dbParam);
   const canConfigureShipping = currentUser

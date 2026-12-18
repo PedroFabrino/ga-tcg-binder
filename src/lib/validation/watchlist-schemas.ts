@@ -1,3 +1,5 @@
+import { isWantlistAddMode, type WantlistAddMode } from "@/lib/wantlist-add-mode";
+
 export type ValidationResult<T> =
 | { success: true; data: T }
 | { success: false; error: string };
@@ -25,6 +27,7 @@ shippingPackageTapeWeight?: number;
 shippingCardWeight?: number;
 slightlyOverpricedMultiplier?: number;
 heavilyOverpricedMultiplier?: number;
+wantlistAddMode?: WantlistAddMode;
 }
 
 export function parseSettingsInput(raw: unknown): ValidationResult<SettingsUpdateInput> {
@@ -186,6 +189,13 @@ if (body.lowPopThreshold !== undefined) {
       return { success: false, error: "heavilyOverpricedMultiplier must be a number greater than 1.0" };
     }
     data.heavilyOverpricedMultiplier = body.heavilyOverpricedMultiplier;
+  }
+
+  if (body.wantlistAddMode !== undefined) {
+    if (!isWantlistAddMode(body.wantlistAddMode)) {
+      return { success: false, error: "wantlistAddMode must be one of ask, any, printing_normal, printing_foil" };
+    }
+    data.wantlistAddMode = body.wantlistAddMode;
   }
 
   if (
