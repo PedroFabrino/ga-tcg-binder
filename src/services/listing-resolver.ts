@@ -53,8 +53,31 @@ export function normalizeCollectorNumber(value: unknown): string {
 }
 
 /**
+ * Finds the Printing with exactly this official set prefix (case-insensitive)
+ * and collector number, e.g. `DOA Alter` #069.
+ */
+export function findEditionByPrinting(
+  setPrefix: string | undefined,
+  collectorNumber: string | undefined,
+  catalog: ResolutionCatalog
+): ResolutionEdition | null {
+  const prefix = (setPrefix ?? "").trim().toLowerCase();
+  const number = normalizeCollectorNumber(collectorNumber);
+  if (!prefix || !number) return null;
+  return (
+    catalog.allCatalogEditions.find(
+      (edition) =>
+        edition.setPrefix.trim().toLowerCase() === prefix &&
+        normalizeCollectorNumber(edition.collectorNumber) === number
+    ) ?? null
+  );
+}
+
+/**
  * Resolves a platform-neutral listing identity. Lootcards opts into keeping the
  * matched Card when no Printing matches; LigaStore treats that as unresolved.
+ * Stores that publish official set prefixes opt into `matchPrinting`, which
+ * resolves by set prefix + collector number before falling back to the name.
  */
 export function resolveListing(
   input: {
@@ -64,8 +87,19 @@ export function resolveListing(
     setPrefix?: string;
   },
   catalog: ResolutionCatalog,
-  options: { keepCardWhenEditionMissing?: boolean } = {}
+  options: { keepCardWhenEditionMissing?: boolean; matchPrinting?: boolean } = {}
 ): ListingIdentity {
+  if (options.matchPrinting) {
+    const printing = findEditionByPrinting(input.setPrefix, input.collectorNumber, catalog);
+    if (printing) {
+      return {
+        cardSlug: printing.cardSlug,
+        editionId: printing.id,
+        setPrefix: printing.setPrefix,
+      };
+    }
+  }
+
   if (input.editionUuid) {
     const direct = catalog.allCatalogEditions.find(
       (edition) => edition.id === input.editionUuid

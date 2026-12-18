@@ -388,7 +388,7 @@ describe("Discord Deal Alerts Matcher and Notifier", () => {
     expect(fake.sent[0].discordUserId).toBe(discordUserId);
     expect(fake.sent[0].content).toContain("**Wantlist**");
     expect(fake.sent[0].content).toContain(
-      "🎯 [Creative Shock](<https://myp.local/shock>) - DOA - R$ 55,00"
+      "🎯 [Creative Shock](<https://myp.local/shock>) (MyP) - DOA - R$ 55,00"
     );
     expect(fake.deleted).toHaveLength(0);
   });
@@ -443,7 +443,7 @@ describe("Discord Deal Alerts Matcher and Notifier", () => {
     expect(fake.sent).toHaveLength(2);
     expect(fake.deleted).toEqual([fake.sent[0].ref]);
     expect(fake.sent[1].content).toContain("**Burn Deck**");
-    expect(fake.sent[1].content).toContain("🔴 Fireball - DOA - R$ 10,00");
+    expect(fake.sent[1].content).toContain("🔴 Fireball (MyP) - DOA - R$ 10,00");
     expect(fake.sent[1].content).toContain("**Wantlist**");
 
     // When card is added to binder (e.g. personal want fulfilled/removed),
@@ -567,6 +567,46 @@ describe("Discord Deal Alerts Matcher and Notifier", () => {
         "🎯 [Creative Shock](<https://loot.local/shock>) - DOA 064 - R$ 50,00",
       ].join("\n")
     );
+  });
+
+  it("names the listing's store next to the card when known", () => {
+    const content = formatDealAlertMessage(
+      [
+        {
+          collectorId: testCollectorId,
+          recipientId: discordUserId,
+          listing: {
+            id: "mc_store_fb",
+            storeId: "baudaliliana",
+            cardSlug: "fireball",
+            editionId: null,
+            rawName: "Fireball",
+            cardName: "Fireball",
+            setPrefix: "DOA",
+            quantity: 1,
+            price: "R$ 10,00",
+            priceNumeric: 10.0,
+            tcgPrice: null,
+            tcgPriceNumeric: null,
+            quality: "NM",
+            isFoil: false,
+            itemId: "ga-fireball-doa-normal",
+            productUrl: null,
+            vendorName: "Baú da Liliana",
+            vendorUrl: null,
+            firstSeenAt: new Date(),
+            lastStockedAt: null,
+            lastSeenAt: new Date(),
+            updatedAt: new Date(),
+          },
+          source: { kind: "hard", deckId: "deck_kay", deckName: "Burn Deck", missingQuantity: 4 },
+          storeName: "Baú da Liliana",
+        },
+      ],
+      new Date("2026-10-22T20:15:00Z")
+    );
+
+    expect(content).toContain("🔴 Fireball (Baú da Liliana) - DOA - R$ 10,00");
   });
 
   it("formats deal alert message and summary in pt-BR when locale is pt-BR", () => {

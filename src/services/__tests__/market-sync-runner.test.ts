@@ -7,6 +7,7 @@ import { seedMarketStores } from "../seed";
 import * as mypSyncModule from "../myp-sync";
 import * as ligaSyncModule from "../ligastore-sync";
 import * as lootcardsSyncModule from "../lootcards-sync";
+import * as bauSyncModule from "../baudaliliana-sync";
 import * as marketNotificationsModule from "../market-notifications";
 import * as discordMarketNotifierModule from "../discord-market-notifier";
 import * as discordDealNotifierModule from "../discord-deal-notifier";
@@ -269,5 +270,38 @@ describe("market-sync-runner", () => {
     } finally {
       delete process.env.EXCLUDED_PLATFORMS;
     }
+  });
+
+  it("syncs Baú da Liliana and bootstraps its first notification baseline", async () => {
+    await testDb.insert(marketStores).values({
+      id: "baudaliliana",
+      platform: "baudaliliana",
+      name: "Baú da Liliana",
+      baseUrl: "https://www.baudaliliana.com.br",
+      tcgId: "grand-archive",
+      enabled: true,
+    });
+    const bauSpy = vi.spyOn(bauSyncModule, "syncBauDaLiliana").mockResolvedValue({
+      totalSynced: 681,
+      matchedCount: 670,
+      unmatchedCount: 11,
+      enrichedCount: 0,
+    });
+    const notifySpy = vi
+      .spyOn(marketNotificationsModule, "writeMarketNotifications")
+      .mockResolvedValue(0);
+    vi.spyOn(discordMarketNotifierModule, "deliverDiscordNotifications").mockResolvedValue({
+      disabled: true,
+      attempted: 0,
+      delivered: 0,
+    });
+
+    const result = await runMarketSync({ storeId: "baudaliliana", database: testDb });
+
+    expect(result.stores).toEqual([{ storeId: "baudaliliana", status: "success" }]);
+    expect(bauSpy).toHaveBeenCalledWith({ storeId: "baudaliliana", database: testDb });
+    expect(notifySpy).toHaveBeenCalledWith("baudaliliana", testDb, {
+      bootstrapIfNeverNotified: true,
+    });
   });
 });

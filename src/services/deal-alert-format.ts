@@ -21,6 +21,8 @@ export interface DealAlertMatch {
   recipientId: string;
   listing: MarketCard;
   source: DealAlertSource;
+  /** Display name of the listing's Marketplace Store, e.g. `Baú da Liliana`. */
+  storeName?: string;
 }
 
 const WANTLIST_GROUP_TITLE = "Wantlist";
@@ -33,7 +35,8 @@ function formatListingCollection(listing: MarketCard): string {
 function formatDealAlertCardLine(
   listing: MarketCard,
   ball: string,
-  rootMode = false
+  rootMode = false,
+  storeName?: string
 ): string {
   const url = listing.productUrl || listing.vendorUrl;
   const cardName = isHttpsUrl(url)
@@ -42,7 +45,8 @@ function formatDealAlertCardLine(
       : `[${listing.cardName}](<${escapeLinkUrl(url)}>)`
     : listing.cardName;
 
-  return `${ball} ${cardName} - ${formatListingCollection(listing)} - ${listing.price}`;
+  const store = storeName ? ` (${storeName})` : "";
+  return `${ball} ${cardName}${store} - ${formatListingCollection(listing)} - ${listing.price}`;
 }
 
 function severityBall(source: DealAlertSource): string {
@@ -107,7 +111,9 @@ export function formatDealAlertMessage(
     }
     groups
       .get(groupKey)!
-      .lines.push(formatDealAlertCardLine(listing, severityBall(source), rootMode));
+      .lines.push(
+        formatDealAlertCardLine(listing, severityBall(source), rootMode, match.storeName)
+      );
   }
 
   const sections = [...groups.values()]

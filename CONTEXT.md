@@ -219,7 +219,7 @@ An external seller or store offering one or more Market Listings, used to group 
 _Avoid_: Merchant, third-party shop, dealer
 
 **Marketplace Store**:
-A registered external marketplace or singles retail source (such as MyP Cards, Brandão Card Game, or Lootcards) whose public catalog is periodically crawled and matched against the Card Catalog to discover Buyable Shortages and notify of new stock. It is tracked with its own identity, base URL, platform, external TCG identifier, enabled state, listing count, and sync timestamps.
+A registered external marketplace or singles retail source (such as MyP Cards, Brandão Card Game, Lootcards, or Baú da Liliana) whose public catalog is periodically crawled and matched against the Card Catalog to discover Buyable Shortages and notify of new stock. It is tracked with its own identity, base URL, platform, external TCG identifier, enabled state, listing count, and sync timestamps.
 _Avoid_: External shop, merchant platform, store provider, Market Store
 
 **Quota**:
@@ -283,7 +283,7 @@ The synchronization state comparison between external marketplace orders and loc
 _Avoid_: State sync, diff check, order auditor
 
 **Marketplace Platform**:
-The external marketplace commerce system or technical integration adapter (such as `myp` or `liga_store`) used to discover and crawl listings.
+The external marketplace commerce system or technical integration adapter (such as `myp`, `liga_store`, `lootcards`, or `baudaliliana`) used to discover and crawl listings.
 _Avoid_: Shop engine, site type, crawler adapter
 
 **Latest Card Detection**:

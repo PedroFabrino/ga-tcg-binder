@@ -91,6 +91,14 @@ export async function seedMarketStores(database?: AuthDatabase) {
       tcgId: "grandarchive",
       enabled: true,
     },
+    {
+      id: "baudaliliana",
+      platform: "baudaliliana",
+      name: "Baú da Liliana",
+      baseUrl: "https://www.baudaliliana.com.br",
+      tcgId: "grand-archive",
+      enabled: true,
+    },
   ];
 
   for (const s of stores) {
