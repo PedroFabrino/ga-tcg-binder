@@ -12,6 +12,7 @@ import {
 } from "@/services/superfrete-helpers";
 import { useSettingsQuery } from "@/hooks/queries/use-settings-queries";
 import { settingsKeys } from "@/lib/query-keys";
+import { isWantlistAddMode, type WantlistAddMode } from "@/lib/wantlist-add-mode";
 
 export function useSettingsManager() {
   const { data: session } = useSession();
@@ -44,6 +45,7 @@ export function useSettingsManager() {
   const [shippingCardWeight, setShippingCardWeight] = useState<number>(3);
   const [slightlyOverpriced, setSlightlyOverpriced] = useState<number>(1.2);
   const [heavilyOverpriced, setHeavilyOverpriced] = useState<number>(2.0);
+  const [wantlistAddMode, setWantlistAddMode] = useState<WantlistAddMode>("ask");
   const [saving, setSaving] = useState(false);
   const [clearingCreds, setClearingCreds] = useState(false);
   const [clearingSuperfrete, setClearingSuperfrete] = useState(false);
@@ -67,6 +69,7 @@ export function useSettingsManager() {
       setShippingCardWeight(user.shippingCardWeight ?? 3);
       setSlightlyOverpriced(user.slightlyOverpricedMultiplier ?? 1.2);
       setHeavilyOverpriced(user.heavilyOverpricedMultiplier ?? 2.0);
+      setWantlistAddMode(isWantlistAddMode(user.wantlistAddMode) ? user.wantlistAddMode : "ask");
       setMypAutoWatchlistEnabled(Boolean(user.mypAutoWatchlistEnabled));
       setSellerModeEnabled(Boolean(user.sellerModeEnabled));
       setHasVendorCapability(Boolean(user.hasVendorCapability));
@@ -159,6 +162,7 @@ export function useSettingsManager() {
         sellerModeEnabled,
         slightlyOverpricedMultiplier: slightlyOverpriced,
         heavilyOverpricedMultiplier: heavilyOverpriced,
+        wantlistAddMode,
         shippingPackagePreset,
         shippingPackageHeight,
         shippingPackageWidth,
@@ -217,6 +221,7 @@ export function useSettingsManager() {
     sellerModeEnabled,
     slightlyOverpriced,
     heavilyOverpriced,
+    wantlistAddMode,
     shippingPackagePreset,
     shippingPackageHeight,
     shippingPackageWidth,
@@ -270,6 +275,8 @@ export function useSettingsManager() {
     setSlightlyOverpriced,
     heavilyOverpriced,
     setHeavilyOverpriced,
+    wantlistAddMode,
+    setWantlistAddMode,
     loading,
     saving,
     clearingCreds,

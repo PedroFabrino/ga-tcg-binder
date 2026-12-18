@@ -16,6 +16,7 @@ import { useTranslation } from "@/lib/i18n";
 import { useCatalogQuery } from "@/hooks/queries/use-catalog-queries";
 import { useCatalogFilters } from "@/hooks/use-catalog-filters";
 import { invalidateCollectionQueries } from "@/lib/query-invalidation";
+import { useCatalogWantlist } from "@/hooks/use-catalog-wantlist";
 
 const ELEMENTS = ALL_ELEMENTS;
 const CLASSES = ["WARRIOR", "MAGE", "TANK", "CLERIC", "ASSASSIN", "RANGER", "TAMER"];
@@ -55,6 +56,7 @@ export default function CatalogPage() {
     keywordsMatchMode,
   } = filters;
 
+  const wantlist = useCatalogWantlist();
   const [debouncedQuery, setDebouncedQuery] = useState(query);
   const [syncing, setSyncing] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
@@ -296,7 +298,13 @@ export default function CatalogPage() {
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
               {cards.map((card) => (
-                <CatalogCard key={card.slug} card={card} onAdd={(ed, foil) => handleAdd(ed, foil, card.name)} />
+                <CatalogCard
+                  key={card.slug}
+                  card={card}
+                  onAdd={(ed, foil) => handleAdd(ed, foil, card.name)}
+                  wantlistMode={wantlist.mode}
+                  onAddWant={(req) => wantlist.addWant({ cardSlug: card.slug, ...req })}
+                />
               ))}
             </div>
           )}

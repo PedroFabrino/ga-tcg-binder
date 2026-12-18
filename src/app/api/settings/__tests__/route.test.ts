@@ -45,6 +45,28 @@ describe("Settings API Route (src/app/api/settings/route.ts)", () => {
     expect(json.user.hasSavedMypCredentials).toBe(false);
   });
 
+  it("GET defaults wantlistAddMode to ask, and POST saves and validates it", async () => {
+    const initial = await (await GET(new NextRequest("http://localhost:3000/api/settings"))).json();
+    expect(initial.user.wantlistAddMode).toBe("ask");
+
+    const saved = await POST(
+      new NextRequest("http://localhost:3000/api/settings", {
+        method: "POST",
+        body: JSON.stringify({ wantlistAddMode: "printing_foil" }),
+      })
+    );
+    expect(saved.status).toBe(200);
+    expect((await saved.json()).user.wantlistAddMode).toBe("printing_foil");
+
+    const invalid = await POST(
+      new NextRequest("http://localhost:3000/api/settings", {
+        method: "POST",
+        body: JSON.stringify({ wantlistAddMode: "sometimes" }),
+      })
+    );
+    expect(invalid.status).toBe(400);
+  });
+
   it("POST saves and encrypts MyP credentials via AES-256-GCM", async () => {
     const req = new NextRequest("http://localhost:3000/api/settings", {
       method: "POST",

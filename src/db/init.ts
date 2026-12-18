@@ -101,6 +101,7 @@ async function doRunMigrations(customClient: typeof client) {
     "ALTER TABLE `collector_identities` ADD COLUMN `wantlist_notifications_enabled` integer DEFAULT 0 NOT NULL;",
     "ALTER TABLE `collector_identities` ADD COLUMN `deal_alert_mode` text DEFAULT 'all' NOT NULL;",
     "ALTER TABLE `users` ADD COLUMN `hidden_set_uuids` text DEFAULT '[]' NOT NULL;",
+    "ALTER TABLE `users` ADD COLUMN `wantlist_add_mode` text DEFAULT 'ask' NOT NULL;",
     "ALTER TABLE `decks` ADD COLUMN `section` text DEFAULT '4fun' NOT NULL;",
     "ALTER TABLE `decks` ADD COLUMN `priority` integer DEFAULT 0 NOT NULL;",
   ];

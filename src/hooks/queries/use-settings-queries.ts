@@ -25,6 +25,7 @@ export interface SettingsResponse {
     sellerModeEnabled?: boolean;
     hasVendorCapability?: boolean;
     hasShippingCapability?: boolean;
+    wantlistAddMode?: string | null;
   } | null;
 }
 

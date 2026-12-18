@@ -95,8 +95,8 @@ export async function listPersonalWants(
 /**
  * Inserts or increments a personal want for a collector.
  *
- * Validates that the card slug references a real catalog card before writing, so an
- * unresolvable slug returns `{ success: false, item: null }` instead of throwing a
+ * Validates that the card slug references a real catalog card (and, when given, that the
+ * edition is a printing of that card) before writing, so an unresolvable slug returns `{ success: false, item: null }` instead of throwing a
  * foreign-key constraint error (or silently returning `undefined` from a join miss).
  */
 export async function upsertPersonalWant(
@@ -115,6 +115,18 @@ export async function upsertPersonalWant(
     .get();
   if (!card) {
     return { success: false, item: null };
+  }
+
+  // A printing-specific want must name an edition of that same card.
+  if (editionVal) {
+    const edition = await database
+      .select({ id: cardEditions.id })
+      .from(cardEditions)
+      .where(and(eq(cardEditions.id, editionVal), eq(cardEditions.cardSlug, data.cardSlug)))
+      .get();
+    if (!edition) {
+      return { success: false, item: null };
+    }
   }
 
   const conditions = [
