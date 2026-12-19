@@ -1,5 +1,6 @@
 import { db } from "@/db";
 import { runMigrations } from "../db/init";
+import { ensureSchemaCurrent } from "../db/schema-version";
 import { seedMetaArchetypes } from "./meta";
 import { DEFAULT_USER_ID } from "@/lib/default-user";
 import {
@@ -113,10 +114,17 @@ export async function ensureDefaultUserAndSeed(database?: AuthDatabase) {
     return doEnsureDefaultUserAndSeed(database);
   }
   if (!defaultSeedPromise) {
-    defaultSeedPromise = doEnsureDefaultUserAndSeed(db).catch((err) => {
-      defaultSeedPromise = null;
-      throw err;
-    });
+    // Once per server process: bring the database up to the deployed code's schema, then seed.
+    defaultSeedPromise = ensureSchemaCurrent()
+      .catch((err: unknown) => {
+        // Seeding still runs; its own "no such table" fallback migrates as before.
+        console.warn("[migrations] Schema version check failed:", err instanceof Error ? err.message : err);
+      })
+      .then(() => doEnsureDefaultUserAndSeed(db))
+      .catch((err) => {
+        defaultSeedPromise = null;
+        throw err;
+      });
   }
   return defaultSeedPromise;
 }
