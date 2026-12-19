@@ -182,18 +182,6 @@ export function Tabs<T extends string>({
   );
 }
 
-export function CardArt({ src, alt, className = "" }: { src?: string | null; alt: string; className?: string }) {
-  if (!src) {
-    return (
-      <div className={cn("flex items-center justify-center bg-gradient-to-br from-slate-800 to-slate-900 text-[10px] font-medium text-slate-500", className)}>
-        {alt.slice(0, 2).toUpperCase()}
-      </div>
-    );
-  }
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src={src} alt={alt} loading="lazy" className={cn("object-cover", className)} />;
-}
-
 export function ConfirmModal({
   title,
   message,

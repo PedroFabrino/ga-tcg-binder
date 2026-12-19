@@ -9,7 +9,6 @@ import {
   Sparkles,
 } from "lucide-react";
 import {
-  CardArt,
   ElementBadge,
   RarityGem,
   FoilBadge,
@@ -19,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/lib/i18n";
 import type { GlobalMarketplaceCardItem } from "@/services/marketplace";
 import MarketplaceAddToBinder from "./MarketplaceAddToBinder";
+import { CardImage } from "@/components/CardImage";
 
 export interface MarketplaceCardRowProps {
   card: GlobalMarketplaceCardItem;
@@ -64,9 +64,11 @@ export default function MarketplaceCardRow({
               card.isFoil ? "foil-shine" : ""
             }`}
           >
-            <CardArt
+            <CardImage
               src={card.imageUrl || undefined}
               alt={card.cardName}
+              cardSlug={card.cardSlug}
+              compact
               className="h-full w-full"
             />
           </div>

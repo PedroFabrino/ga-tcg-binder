@@ -18,7 +18,6 @@ import {
   Plus,
 } from "lucide-react";
 import {
-  CardArt,
   ElementBadge,
   RarityGem,
   FoilBadge,
@@ -33,6 +32,7 @@ import { filterPersonalMarketplaceCards } from "@/components/marketplace/filter"
 import type { MarketplaceCardItem, MarketplaceReport } from "@/services/marketplace";
 import FulfillmentView from "./FulfillmentView";
 import MypStoreSubTabs, { type MypSubView } from "./MypStoreSubTabs";
+import { CardImage } from "@/components/CardImage";
 
 export default function MypStoreView() {
 const { t } = useTranslation();
@@ -669,9 +669,11 @@ const { showToast } = useToast();
                       card.isFoil ? "foil-shine" : ""
                     }`}
                   >
-                    <CardArt
+                    <CardImage
                       src={card.imageUrl || undefined}
                       alt={card.cardName}
+                      cardSlug={card.cardSlug}
+                      compact
                       className="h-full w-full"
                     />
                   </div>

@@ -1,8 +1,8 @@
 "use client";
 
 import { getElementColor } from "@/lib/elements";
-import type { CardBackFaceView } from "@/components/FlipCardImage";
-import { FlippableCardName } from "./FlippableCardName";
+import type { CardBackFaceView } from "@/components/CardImage";
+import { FlippableCardName } from "@/components/FlippableCardName";
 
 export interface DeckCard {
   id: string;

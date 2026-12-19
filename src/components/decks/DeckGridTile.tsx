@@ -4,7 +4,7 @@ import { Plus, Check, AlertTriangle, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getElementColor } from "@/lib/elements";
 import { CardPreviewTrigger } from "@/components/CardHoverPreview";
-import { FlipCardImage } from "@/components/FlipCardImage";
+import { CardImage } from "@/components/CardImage";
 import { useTranslation } from "@/lib/i18n";
 import type { DeckCard } from "./DeckList";
 import type { ShortageItem } from "./ShortageTable";
@@ -39,11 +39,15 @@ export function DeckGridTile({ card, item, isAdding, onAddOne, onAddMissing }: D
         className="relative aspect-[2.5/3.5] w-full overflow-hidden bg-slate-950 block"
       >
         {card.imageUrl ? (
-          <FlipCardImage
-            frontImageUrl={card.imageUrl}
-            frontName={card.cardName || card.cardSlug}
+          <CardImage
+            src={card.imageUrl}
+            alt={card.cardName || card.cardSlug}
+            cardSlug={card.cardSlug}
+            editionId={card.assignedEditionId}
             backFace={card.backFace}
-            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+            className="h-full w-full"
+            imgClassName="transition-transform duration-300 group-hover:scale-105"
+            flipButtonClassName="bottom-12"
           />
         ) : (
           <div className="flex h-full w-full flex-col items-center justify-center p-3 text-center">
