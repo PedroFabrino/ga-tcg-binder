@@ -1,8 +1,8 @@
 "use client";
 
 import { getElementColor } from "@/lib/elements";
-import { CardPreviewTrigger } from "@/components/CardHoverPreview";
 import type { CardBackFaceView } from "@/components/FlipCardImage";
+import { FlippableCardName } from "./FlippableCardName";
 
 export interface DeckCard {
   id: string;
@@ -39,16 +39,14 @@ function ZoneList({ title, hint, cards, max, min }: { title: string; hint: strin
           {cards.map((c) => (
             <li key={c.id} className="group flex items-center gap-2 rounded-md px-2 py-1.5 text-xs transition-colors hover:bg-white/[0.03]">
               <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: getElementColor(c.element || "NORM") }} />
-              <CardPreviewTrigger
+              <FlippableCardName
                 name={c.cardName || c.cardSlug}
                 slug={c.cardSlug}
                 imageUrl={c.imageUrl}
-                backImageUrl={c.backFace?.imageUrl}
+                backFace={c.backFace}
                 element={c.element}
-                className="flex-1 min-w-0"
-              >
-                <span className="block truncate text-slate-200 transition-colors hover:text-cyan-300 cursor-pointer">{c.cardName || c.cardSlug}</span>
-              </CardPreviewTrigger>
+                className="flex-1"
+              />
               {c.costReserve != null && <span className="font-mono text-[10px] text-slate-500">{c.costReserve}</span>}
               <span className="w-6 text-right font-mono font-semibold text-slate-400">x{c.quantity}</span>
             </li>

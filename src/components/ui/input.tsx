@@ -15,7 +15,15 @@ const Textarea = React.forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttribu
 Textarea.displayName = "Textarea";
 
 const NativeSelect = React.forwardRef<HTMLSelectElement, React.SelectHTMLAttributes<HTMLSelectElement>>(
-  ({ className, ...props }, ref) => <select className={cn(inputClass, className)} ref={ref} {...props} />
+  // The open list is drawn by the OS: a dark color-scheme and option colours keep it from
+  // showing white text on a white menu (Windows).
+  ({ className, ...props }, ref) => (
+    <select
+      className={cn(inputClass, "[color-scheme:dark] [&>option]:bg-slate-900 [&>option]:text-slate-100", className)}
+      ref={ref}
+      {...props}
+    />
+  )
 );
 NativeSelect.displayName = "NativeSelect";
 
