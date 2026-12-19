@@ -10,6 +10,14 @@ export { migrateDeckSectionsAndPriorities };
 
 const EMBEDDED_MIGRATION_SQL = `${EMBEDDED_MIGRATION_CORE_SQL}\n--> statement-breakpoint\n${EMBEDDED_MIGRATION_FEATURES_SQL}`;
 
+/**
+ * Bump whenever a migration is added (a new drizzle/*.sql file, an ALTER
+ * column, or a migration function below). Deployed servers compare it with the
+ * version stored in `schema_meta` and run these idempotent migrations once
+ * when the database is behind (see schema-version.ts).
+ */
+export const SCHEMA_VERSION = 15;
+
 let defaultClientMigrationsPromise: Promise<void> | null = null;
 
 export async function runMigrations(customClient?: any) {
@@ -137,6 +145,17 @@ async function doRunMigrations(customClient: typeof client) {
   await migrateDealAlertMessagesShape(customClient);
   await migrateDeckSectionsAndPriorities(customClient);
   await migrateDeckCardsUniqueZone(customClient);
+  await recordSchemaVersion(customClient);
+}
+
+async function recordSchemaVersion(customClient: typeof client) {
+  await customClient.execute(
+    "CREATE TABLE IF NOT EXISTS `schema_meta` (`key` text PRIMARY KEY NOT NULL, `value` integer NOT NULL);"
+  );
+  await customClient.execute({
+    sql: "INSERT INTO `schema_meta` (`key`, `value`) VALUES ('schema_version', ?) ON CONFLICT(`key`) DO UPDATE SET `value` = excluded.`value`;",
+    args: [SCHEMA_VERSION],
+  });
 }
 
 /**
