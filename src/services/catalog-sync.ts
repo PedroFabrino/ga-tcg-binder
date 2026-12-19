@@ -1,47 +1,12 @@
-import {
-  upsertCatalogCard,
-  upsertCatalogCardEdition,
-  upsertCatalogCardCirculation,
-} from "@/db/repositories/catalog-repository";
+import { remapPlaceholderDeckCardsToFaces } from "@/db/repositories/card-face-repository";
+import { ingestApiCard, type GatcgApiCard } from "./catalog-card-ingest";
 import { syncFeaturedSetsFromApi } from "./featured-set-sync";
 
-export interface GatcgApiCirculation {
-  uuid?: string;
-  kind?: string;
-  foil?: boolean;
-  population?: number;
-  printing?: boolean;
-}
-
-export interface GatcgApiEdition {
-  uuid: string;
-  collector_number?: string;
-  rarity?: number;
-  image?: string;
-  set?: {
-    prefix?: string;
-    name?: string;
-  };
-  circulations?: GatcgApiCirculation[];
-}
-
-export interface GatcgApiCard {
-  slug: string;
-  name: string;
-  element?: string;
-  elements?: string[];
-  classes?: string[];
-  types?: string[];
-  subtypes?: string[];
-  effect?: string;
-  effect_raw?: string;
-  cost_reserve?: number | null;
-  cost_memory?: number | null;
-  level?: number | null;
-  speed?: boolean | null;
-  editions?: GatcgApiEdition[];
-  result_editions?: GatcgApiEdition[];
-}
+export type {
+  GatcgApiCard,
+  GatcgApiCirculation,
+  GatcgApiEdition,
+} from "./catalog-card-ingest";
 
 export interface GatcgApiResponse {
   data: GatcgApiCard[];
@@ -56,17 +21,12 @@ export interface SyncStats {
   cardsSynced: number;
   editionsSynced: number;
   circulationsSynced: number;
+  facesSynced: number;
+  placeholderDeckCardsRemapped: number;
   pagesFetched: number;
   durationMs: number;
   featuredSetGroupsSynced: number;
   setDefinitionsSynced: number;
-}
-
-function resolveBaseElement(card: GatcgApiCard): string {
-  const nonExalted = card.elements?.find((el) => el.toUpperCase() !== "EXALTED");
-  if (nonExalted) return nonExalted;
-  if (card.element && card.element.toUpperCase() !== "EXALTED") return card.element;
-  return "NORM";
 }
 
 export async function syncCatalogFromApi(
@@ -83,6 +43,7 @@ export async function syncCatalogFromApi(
   let totalCardsCount = 0;
   let totalEditionsCount = 0;
   let totalCirculationsCount = 0;
+  let totalFacesCount = 0;
 
   // Phase 1: Ingest featured sets before cards/editions
   const featuredStats = await syncFeaturedSetsFromApi(database);
@@ -102,79 +63,11 @@ export async function syncCatalogFromApi(
     const cardsData = json.data || [];
 
     for (const card of cardsData) {
-      const element = resolveBaseElement(card);
-      const cardClass = (card.classes && card.classes[0]) || "ALL";
-      const cardType = (card.types && card.types[0]) || "UNKNOWN";
-      const subtypes = JSON.stringify(card.subtypes || []);
-      const effect = card.effect || card.effect_raw || "";
-
-      await upsertCatalogCard(
-        {
-          slug: card.slug,
-          name: card.name,
-          element,
-          class: cardClass,
-          type: cardType,
-          subtypes,
-          effect,
-          costReserve: card.cost_reserve ?? null,
-          costMemory: card.cost_memory ?? null,
-          level: card.level ?? null,
-          speed: card.speed ? true : false,
-        },
-        database
-      );
+      const counts = await ingestApiCard(card, database);
       totalCardsCount++;
-
-      const editionsList = card.editions || card.result_editions || [];
-      for (const edition of editionsList) {
-        if (!edition.uuid) continue;
-        const setPrefix = edition.set?.prefix || "UNK";
-        const setName = edition.set?.name || "Unknown Set";
-        const collectorNumber = edition.collector_number || "000";
-        const rarity = edition.rarity ?? 0;
-        const imageUrl = edition.image
-          ? edition.image.startsWith("http")
-            ? edition.image
-            : `https://api.gatcg.com${edition.image}`
-          : "";
-
-        await upsertCatalogCardEdition(
-          {
-            id: edition.uuid,
-            cardSlug: card.slug,
-            setPrefix,
-            setName,
-            collectorNumber,
-            rarity,
-            imageUrl,
-          },
-          database
-        );
-        totalEditionsCount++;
-
-        const circulationsList = edition.circulations || [];
-        for (const circ of circulationsList) {
-          const circId = circ.uuid || `${edition.uuid}-${circ.kind || "CIRC"}-${circ.foil ? "FOIL" : "NON"}`;
-          const kind = circ.kind || (circ.foil ? "FOIL" : "NONFOIL");
-          const population = circ.population ?? 0;
-          const foil = Boolean(circ.foil);
-          const printing = Boolean(circ.printing);
-
-          await upsertCatalogCardCirculation(
-            {
-              id: circId,
-              editionId: edition.uuid,
-              kind,
-              population,
-              foil,
-              printing,
-            },
-            database
-          );
-          totalCirculationsCount++;
-        }
-      }
+      totalEditionsCount += counts.editions;
+      totalCirculationsCount += counts.circulations;
+      totalFacesCount += counts.faces;
     }
 
     if (options.onProgress) {
@@ -188,10 +81,14 @@ export async function syncCatalogFromApi(
     currentPage++;
   }
 
+  const placeholderDeckCardsRemapped = await remapPlaceholderDeckCardsToFaces(database);
+
   return {
     cardsSynced: totalCardsCount,
     editionsSynced: totalEditionsCount,
     circulationsSynced: totalCirculationsCount,
+    facesSynced: totalFacesCount,
+    placeholderDeckCardsRemapped,
     pagesFetched: currentPage - 1,
     durationMs: Date.now() - startTime,
     featuredSetGroupsSynced: featuredStats.featuredSetGroupsSynced,
@@ -214,80 +111,7 @@ export async function syncSingleCardFromApi(
     const cardData = json.data?.[0];
     if (!cardData) return null;
 
-    const element = resolveBaseElement(cardData);
-    const cardClass = (cardData.classes && cardData.classes[0]) || "ALL";
-    const cardType = (cardData.types && cardData.types[0]) || "UNKNOWN";
-    const subtypes = JSON.stringify(cardData.subtypes || []);
-    const effect = cardData.effect || cardData.effect_raw || "";
-
-    await upsertCatalogCard(
-      {
-        slug: cardData.slug,
-        name: cardData.name,
-        element,
-        class: cardClass,
-        type: cardType,
-        subtypes,
-        effect,
-        costReserve: cardData.cost_reserve ?? null,
-        costMemory: cardData.cost_memory ?? null,
-        level: cardData.level ?? null,
-        speed: cardData.speed ? true : false,
-      },
-      targetDb
-    );
-
-    const editionsList = cardData.editions || cardData.result_editions || [];
-    let firstEditionId = "";
-
-    for (const edition of editionsList) {
-      if (!edition.uuid) continue;
-      if (!firstEditionId) firstEditionId = edition.uuid;
-      const setPrefix = edition.set?.prefix || "UNK";
-      const setName = edition.set?.name || "Unknown Set";
-      const collectorNumber = edition.collector_number || "000";
-      const rarity = edition.rarity ?? 0;
-      const imageUrl = edition.image
-        ? edition.image.startsWith("http")
-          ? edition.image
-          : `https://api.gatcg.com${edition.image}`
-        : "";
-
-      await upsertCatalogCardEdition(
-        {
-          id: edition.uuid,
-          cardSlug: cardData.slug,
-          setPrefix,
-          setName,
-          collectorNumber,
-          rarity,
-          imageUrl,
-        },
-        targetDb
-      );
-
-      const circulationsList = edition.circulations || [];
-      for (const circ of circulationsList) {
-        const circId = circ.uuid || `${edition.uuid}-${circ.kind || "CIRC"}-${circ.foil ? "FOIL" : "NON"}`;
-        const kind = circ.kind || (circ.foil ? "FOIL" : "NONFOIL");
-        const population = circ.population ?? 0;
-        const foil = Boolean(circ.foil);
-        const printing = Boolean(circ.printing);
-
-        await upsertCatalogCardCirculation(
-          {
-            id: circId,
-            editionId: edition.uuid,
-            kind,
-            population,
-            foil,
-            printing,
-          },
-          targetDb
-        );
-      }
-    }
-
+    const { firstEditionId } = await ingestApiCard(cardData, targetDb);
     return firstEditionId ? { cardSlug: cardData.slug, editionId: firstEditionId } : null;
   } catch (e) {
     console.error("Failed to sync single card on demand:", e);

@@ -2,12 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import { eq, inArray } from "drizzle-orm";
 import * as catalogRepository from "@/db/repositories/catalog-repository";
 import { createTestDb } from "@/db/test-utils";
-import { cards, deckCards, decks, users } from "@/db/schema";
+import { cardEditionFaces, cardEditions, cards, deckCards, decks, users } from "@/db/schema";
 import {
   createDeckService,
   DeckNotFoundError,
   DeckValidationError,
   deleteDeckService,
+  getDeckDetailService,
   updateDeckService,
 } from "./deck";
 
@@ -221,6 +222,66 @@ describe("deck service", () => {
       expect(publicDecks[1].name).toBe("Kitchen Table");
       expect((publicDecks[0] as any).section).toBeUndefined();
       expect((publicDecks[1] as any).section).toBeUndefined();
+    });
+  });
+
+  describe("flip cards", () => {
+    async function seedFlipCard() {
+      const { db } = await createTestDb();
+      await db.insert(users).values(user);
+      await db.insert(cards).values({
+        slug: "fabled-azurite-fatestone",
+        name: "Fabled Azurite Fatestone",
+        element: "WATER",
+        class: "TAMER",
+        type: "REGALIA",
+      });
+      await db.insert(cardEditions).values({
+        id: "front-ed",
+        cardSlug: "fabled-azurite-fatestone",
+        setPrefix: "FTC",
+        setName: "Fated Chronicles",
+        collectorNumber: "001",
+        rarity: 5,
+        imageUrl: "https://img/front.jpg",
+      });
+      await db.insert(cardEditionFaces).values({
+        id: "back-ed",
+        editionId: "front-ed",
+        cardSlug: "fabled-azurite-fatestone",
+        name: "Seiryuu, Azure Dragon",
+        imageUrl: "https://img/back.jpg",
+      });
+      return db;
+    }
+
+    it("resolves a list line naming the back face to the front card", async () => {
+      const db = await seedFlipCard();
+
+      const { id } = await createDeckService(user.id, {
+        name: "Seiryuu",
+        omnidexText: "# Material Deck\n1 Seiryuu, Azure Dragon",
+      }, db);
+
+      const rows = await db.select().from(deckCards).where(eq(deckCards.deckId, id));
+      expect(rows).toEqual([expect.objectContaining({ cardSlug: "fabled-azurite-fatestone", zone: "material" })]);
+      const placeholders = await db.select().from(cards).where(eq(cards.type, "UNKNOWN"));
+      expect(placeholders).toEqual([]);
+    });
+
+    it("returns the back face with deck cards", async () => {
+      const db = await seedFlipCard();
+      const { id } = await createDeckService(user.id, {
+        name: "Seiryuu",
+        omnidexText: "# Material Deck\n1 Fabled Azurite Fatestone",
+      }, db);
+
+      const detail = await getDeckDetailService(id, db);
+
+      expect(detail?.cards.material[0]).toMatchObject({
+        imageUrl: "https://img/front.jpg",
+        backFace: { name: "Seiryuu, Azure Dragon", imageUrl: "https://img/back.jpg" },
+      });
     });
   });
 });

@@ -8,6 +8,8 @@ interface CardPreviewData {
   name: string;
   slug?: string | null;
   imageUrl?: string | null;
+  /** Back face of a flip printing; shown beside the front when present. */
+  backImageUrl?: string | null;
   element?: string | null;
 }
 
@@ -30,6 +32,11 @@ export function useCardHover() {
 const clientImageCache = new Map<string, string>();
 const CARD_WIDTH = 270;
 const CARD_HEIGHT = 378; // 5:7 aspect ratio (270 * 1.4)
+const FACE_GAP = 8;
+
+function previewWidth(card: CardPreviewData | null): number {
+  return card?.backImageUrl ? CARD_WIDTH * 2 + FACE_GAP : CARD_WIDTH;
+}
 
 export function CardHoverProvider({ children }: { children: React.ReactNode }) {
   const [activeCard, setActiveCard] = useState<CardPreviewData | null>(null);
@@ -40,19 +47,19 @@ export function CardHoverProvider({ children }: { children: React.ReactNode }) {
   const [imageError, setImageError] = useState(false);
   const activeCardRef = useRef<CardPreviewData | null>(null);
 
-  const calculatePosition = useCallback((clientX: number, clientY: number) => {
+  const calculatePosition = useCallback((clientX: number, clientY: number, width: number) => {
     if (typeof window === "undefined") return { x: 0, y: 0 };
     const padding = 16;
     let x = clientX + 18;
     let y = clientY + 18;
 
     // Flip to left if overflowing viewport right
-    if (x + CARD_WIDTH + padding > window.innerWidth) {
-      x = clientX - CARD_WIDTH - 18;
+    if (x + width + padding > window.innerWidth) {
+      x = clientX - width - 18;
     }
     // If still overflowing left
     if (x < padding) {
-      x = Math.max(padding, window.innerWidth - CARD_WIDTH - padding);
+      x = Math.max(padding, window.innerWidth - width - padding);
     }
 
     // Flip or clamp vertically if overflowing viewport bottom
@@ -67,7 +74,7 @@ export function CardHoverProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const updatePosition = useCallback((e: React.MouseEvent | MouseEvent) => {
-    const newPos = calculatePosition(e.clientX, e.clientY);
+    const newPos = calculatePosition(e.clientX, e.clientY, previewWidth(activeCardRef.current));
     setPos(newPos);
   }, [calculatePosition]);
 
@@ -80,7 +87,7 @@ export function CardHoverProvider({ children }: { children: React.ReactNode }) {
     setImageError(false);
 
     if (e) {
-      setPos(calculatePosition(e.clientX, e.clientY));
+      setPos(calculatePosition(e.clientX, e.clientY, previewWidth(card)));
     }
     setVisible(true);
 
@@ -156,12 +163,12 @@ export function CardHoverProvider({ children }: { children: React.ReactNode }) {
             position: "fixed",
             left: `${pos.x}px`,
             top: `${pos.y}px`,
-            width: `${CARD_WIDTH}px`,
+            width: `${previewWidth(activeCard)}px`,
             height: `${CARD_HEIGHT}px`,
           }}
-          className="pointer-events-none z-[99999] transition-opacity duration-150 animate-fade-in drop-shadow-[0_20px_35px_rgba(0,0,0,0.85)] select-none"
+          className="pointer-events-none z-[99999] flex gap-2 transition-opacity duration-150 animate-fade-in drop-shadow-[0_20px_35px_rgba(0,0,0,0.85)] select-none"
         >
-          <div className="relative h-full w-full overflow-hidden rounded-2xl border border-white/20 bg-[#070a11] shadow-[0_0_30px_rgba(6,182,212,0.25)] ring-1 ring-white/10">
+          <div style={{ width: `${CARD_WIDTH}px` }} className="relative h-full shrink-0 overflow-hidden rounded-2xl border border-white/20 bg-[#070a11] shadow-[0_0_30px_rgba(6,182,212,0.25)] ring-1 ring-white/10">
             {resolvedImageUrl && !imageError ? (
               <>
                 {!imageLoaded && (
@@ -206,6 +213,15 @@ export function CardHoverProvider({ children }: { children: React.ReactNode }) {
               </div>
             )}
           </div>
+          {activeCard.backImageUrl && (
+            <div
+              style={{ width: `${CARD_WIDTH}px` }}
+              className="relative h-full shrink-0 overflow-hidden rounded-2xl border border-white/20 bg-[#070a11] ring-1 ring-white/10"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={activeCard.backImageUrl} alt="" className="h-full w-full rounded-2xl object-contain" />
+            </div>
+          )}
         </div>
       )}
     </CardHoverContext.Provider>
@@ -216,6 +232,7 @@ export function CardPreviewTrigger({
   name,
   slug,
   imageUrl,
+  backImageUrl,
   element,
   children,
   className = "",
@@ -224,6 +241,7 @@ export function CardPreviewTrigger({
   name?: string | null;
   slug?: string | null;
   imageUrl?: string | null;
+  backImageUrl?: string | null;
   element?: string | null;
   children: React.ReactNode;
   className?: string;
@@ -237,6 +255,7 @@ export function CardPreviewTrigger({
         name: name || slug || "Card",
         slug,
         imageUrl,
+        backImageUrl,
         element,
       },
       e

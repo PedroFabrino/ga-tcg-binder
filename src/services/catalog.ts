@@ -6,6 +6,8 @@ import {
   queryDeckUsageForUserCards,
   type CardRow,
 } from "@/db/repositories/catalog-repository";
+import { queryFacesByEditionIds } from "@/db/repositories/card-face-repository";
+import { buildBackFaceLookup, type CardBackFace } from "@/services/card-faces";
 
 export interface CatalogSearchFilters {
   query?: string;
@@ -38,6 +40,7 @@ export interface EditionWithCirculations {
   collectorNumber: string;
   rarity: number;
   imageUrl: string;
+  backFace: CardBackFace | null;
   lowestPopulation: number;
   isLowPop: boolean;
   circulations: {
@@ -112,6 +115,7 @@ export async function searchCatalog(
   const editionIds = editionsData.map((e: any) => e.id);
 
   const circulationsData = await queryCirculationsByEditionIds(editionIds, database);
+  const backFaces = buildBackFaceLookup(await queryFacesByEditionIds(editionIds, database));
 
   // Fetch deck usage if userId is provided
   let deckUsageData: any[] = [];
@@ -161,6 +165,7 @@ export async function searchCatalog(
         collectorNumber: ed.collectorNumber,
         rarity: ed.rarity,
         imageUrl: ed.imageUrl,
+        backFace: backFaces.get(ed.id) ?? null,
         lowestPopulation: lowestPop,
         isLowPop,
         circulations: circs.map((c: any) => ({

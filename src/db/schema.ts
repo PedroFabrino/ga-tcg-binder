@@ -79,6 +79,22 @@ export const cardCirculations = sqliteTable("card_circulations", {
   editionIdIdx: index("card_circulations_edition_id_idx").on(table.editionId),
 }));
 
+// Other faces of a flip printing (e.g. Fabled Azurite Fatestone -> Seiryuu, Azure Dragon).
+// The front face stays the card's identity; faces are display data only.
+export const cardEditionFaces = sqliteTable("card_edition_faces", {
+  id: text("id").primaryKey(), // the face's own edition uuid from the official API
+  editionId: text("edition_id").notNull().references(() => cardEditions.id, { onDelete: "cascade" }),
+  cardSlug: text("card_slug").notNull().references(() => cards.slug, { onDelete: "cascade" }),
+  orientation: text("orientation").notNull().default("back"),
+  name: text("name").notNull(),
+  faceSlug: text("face_slug"),
+  effect: text("effect"),
+  imageUrl: text("image_url").notNull(),
+}, (table) => ({
+  editionIdIdx: index("card_edition_faces_edition_id_idx").on(table.editionId),
+  cardSlugIdx: index("card_edition_faces_card_slug_idx").on(table.cardSlug),
+}));
+
 // ---------------------------------------------------------------------------
 // User Collection Items
 // ---------------------------------------------------------------------------

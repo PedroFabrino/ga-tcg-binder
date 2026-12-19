@@ -1,0 +1,79 @@
+import { describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
+import { createTestDb } from "@/db/test-utils";
+import { cardEditionFaces, cardEditions, cards, deckCards, decks, users } from "@/db/schema";
+import {
+  findCardByFaceName,
+  queryFacesByEditionIds,
+  remapPlaceholderDeckCardsToFaces,
+} from "../card-face-repository";
+
+async function seedFlipCard() {
+  const { db } = await createTestDb();
+  await db.insert(cards).values({
+    slug: "fabled-azurite-fatestone",
+    name: "Fabled Azurite Fatestone",
+    element: "WATER",
+    class: "TAMER",
+    type: "REGALIA",
+  });
+  await db.insert(cardEditions).values({
+    id: "front-ed",
+    cardSlug: "fabled-azurite-fatestone",
+    setPrefix: "FTC",
+    setName: "Fated Chronicles",
+    collectorNumber: "001",
+    rarity: 5,
+    imageUrl: "https://img/front.jpg",
+  });
+  await db.insert(cardEditionFaces).values({
+    id: "back-ed",
+    editionId: "front-ed",
+    cardSlug: "fabled-azurite-fatestone",
+    name: "Seiryuu, Azure Dragon",
+    imageUrl: "https://img/back.jpg",
+  });
+  return db;
+}
+
+describe("card face repository", () => {
+  it("finds faces by printing", async () => {
+    const db = await seedFlipCard();
+    expect(await queryFacesByEditionIds(["front-ed"], db)).toEqual([
+      expect.objectContaining({ id: "back-ed", name: "Seiryuu, Azure Dragon" }),
+    ]);
+    expect(await queryFacesByEditionIds([], db)).toEqual([]);
+  });
+
+  it("resolves a back-face name to the front card, ignoring case", async () => {
+    const db = await seedFlipCard();
+    const card = await findCardByFaceName("seiryuu, azure dragon", db);
+    expect(card?.slug).toBe("fabled-azurite-fatestone");
+    expect(await findCardByFaceName("Not A Face", db)).toBeUndefined();
+  });
+
+  it("moves deck rows off a placeholder card named after a face", async () => {
+    const db = await seedFlipCard();
+    await db.insert(users).values({ id: "u1", friendCode: "GA-FACE01" });
+    await db.insert(decks).values({ id: "d1", userId: "u1", name: "Seiryuu" });
+    await db.insert(cards).values({
+      slug: "seiryuu-azure-dragon",
+      name: "Seiryuu, Azure Dragon",
+      element: "NORM",
+      class: "ALL",
+      type: "UNKNOWN",
+    });
+    await db.insert(deckCards).values({
+      id: "dc1",
+      deckId: "d1",
+      cardSlug: "seiryuu-azure-dragon",
+      zone: "material",
+      quantity: 1,
+    });
+
+    expect(await remapPlaceholderDeckCardsToFaces(db)).toBe(1);
+    const [row] = await db.select().from(deckCards).where(eq(deckCards.id, "dc1"));
+    expect(row.cardSlug).toBe("fabled-azurite-fatestone");
+    expect(await remapPlaceholderDeckCardsToFaces(db)).toBe(0);
+  });
+});

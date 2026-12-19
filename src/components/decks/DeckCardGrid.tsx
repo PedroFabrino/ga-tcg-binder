@@ -5,6 +5,7 @@ import { Plus, Check, CheckCircle2, AlertTriangle, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button";
 import { getElementColor } from "@/lib/elements";
 import { CardPreviewTrigger } from "@/components/CardHoverPreview";
+import { FlipCardImage } from "@/components/FlipCardImage";
 import { useTranslation } from "@/lib/i18n";
 import type { DeckCard } from "./DeckList";
 import type { ShortageItem } from "./ShortageTable";
@@ -151,15 +152,16 @@ export default function DeckCardGrid({
                         name={card.cardName || card.cardSlug}
                         slug={card.cardSlug}
                         imageUrl={card.imageUrl}
+                        backImageUrl={card.backFace?.imageUrl}
                         element={card.element}
                         className="relative aspect-[2.5/3.5] w-full overflow-hidden bg-slate-950 block"
                       >
                         {card.imageUrl ? (
-                          <img
-                            src={card.imageUrl}
-                            alt={card.cardName || card.cardSlug}
+                          <FlipCardImage
+                            frontImageUrl={card.imageUrl}
+                            frontName={card.cardName || card.cardSlug}
+                            backFace={card.backFace}
                             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                            loading="lazy"
                           />
                         ) : (
                           <div className="flex h-full w-full flex-col items-center justify-center p-3 text-center">
@@ -229,6 +231,7 @@ export default function DeckCardGrid({
                           name={card.cardName || card.cardSlug}
                           slug={card.cardSlug}
                           imageUrl={card.imageUrl}
+                          backImageUrl={card.backFace?.imageUrl}
                           element={card.element}
                         >
                           <h4
