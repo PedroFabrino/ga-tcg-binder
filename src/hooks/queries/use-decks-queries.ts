@@ -58,6 +58,8 @@ export interface DeckDetailData {
     notes?: string | null;
     createdAt?: string | null;
     updatedAt?: string | null;
+    /** Bumped on every card-list save; the editor sends it back to detect conflicts. */
+    cardsVersion?: number;
   };
   cards: {
     material: DeckCard[];

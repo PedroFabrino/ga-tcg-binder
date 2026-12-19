@@ -14,6 +14,7 @@ export interface DeckCard {
   element: string | null;
   class: string | null;
   type: string | null;
+  level?: number | null;
   imageUrl?: string | null;
   costReserve?: number | null;
   costMemory?: number | null;

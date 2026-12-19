@@ -15,10 +15,12 @@ import DeckDetailHeader from "@/components/decks/DeckDetailHeader";
 import DeckList, { type DeckCard } from "@/components/decks/DeckList";
 import DeckCardGrid from "@/components/decks/DeckCardGrid";
 import DeckAdvisorPanel from "@/components/decks/DeckAdvisorPanel";
+import { DeckEditor } from "@/components/decks/editor/DeckEditor";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { buildCollectionUpdateRequest } from "@/lib/collection-stepper";
 import { useTranslation } from "@/lib/i18n";
+import { deckCardsToDraft } from "@/lib/deck-draft";
 import { useDeckWithShortageQuery } from "@/hooks/queries/use-decks-queries";
 import { invalidateDeckQueries, invalidateCollectionQueries } from "@/lib/query-invalidation";
 import { serializeShortagesOmnidexText } from "@/services/omnidex";
@@ -47,6 +49,7 @@ export default function DeckDetailPage() {
   const [onlyMissing, setOnlyMissing] = useState(false);
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [editing, setEditing] = useState(false);
+  const [listEditing, setListEditing] = useState(false);
   const [showAdvisor, setShowAdvisor] = useState(false);
   const [showExportImageModal, setShowExportImageModal] = useState(false);
   const advisorContainerRef = useRef<HTMLDivElement>(null);
@@ -204,6 +207,7 @@ export default function DeckDetailPage() {
         onRefresh={() => refetch()}
         onToggleAdvisor={toggleAdvisor}
         onEdit={() => setEditing(true)}
+        onEditList={listEditing ? undefined : () => setListEditing(true)}
         onCopyOmnidex={copyOmnidex}
         onCopyShortagesOmnidex={copyShortagesOmnidex}
         onOpenExportImage={() => setShowExportImageModal(true)}
@@ -236,6 +240,24 @@ export default function DeckDetailPage() {
             </div>
           )}
 
+          {listEditing && deck ? (
+            <section className="rounded-2xl glass p-5" aria-label={t("decks.editList")}>
+              <DeckEditor
+                deckId={deck.id}
+                initialCards={deckCardsToDraft(cards)}
+                baseVersion={deck.cardsVersion ?? 0}
+                onSaved={() => {
+                  showToast(t("decks.editorSaved"), "success");
+                  invalidateDeckQueries(queryClient);
+                  refetch();
+                }}
+                onClose={(reload) => {
+                  setListEditing(false);
+                  if (reload) refetch();
+                }}
+              />
+            </section>
+          ) : (<>
           {/* View Toggle & Filter Bar */}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-white/[0.06] pb-3">
             <div className="flex items-center gap-3">
@@ -315,6 +337,7 @@ export default function DeckDetailPage() {
               </aside>
             </div>
           )}
+          </>)}
         </>
       )}
 

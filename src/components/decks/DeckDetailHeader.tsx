@@ -5,6 +5,7 @@ import {
   Copy,
   Crown,
   Image as ImageIcon,
+  ListChecks,
   Pencil,
   RefreshCw,
   Sparkles,
@@ -29,6 +30,8 @@ export interface DeckDetailHeaderProps {
   onRefresh: () => void;
   onToggleAdvisor: () => void;
   onEdit: () => void;
+  /** Opens the in-place list editor; omitted while it is already open. */
+  onEditList?: () => void;
   onCopyOmnidex: () => void;
   onCopyShortagesOmnidex: () => void;
   onOpenExportImage: () => void;
@@ -51,6 +54,7 @@ export default function DeckDetailHeader({
   onRefresh,
   onToggleAdvisor,
   onEdit,
+  onEditList,
   onCopyOmnidex,
   onCopyShortagesOmnidex,
   onOpenExportImage,
@@ -99,6 +103,11 @@ export default function DeckDetailHeader({
           >
             <Sparkles className="h-4 w-4 mr-1.5" />
             {t("advisor.tabAdvisor")}
+          </Button>
+        )}
+        {onEditList && (
+          <Button onClick={onEditList} size="sm" disabled={!hasDeck} className="bg-cyan-500/90 text-slate-950 hover:bg-cyan-400">
+            <ListChecks className="h-4 w-4" /> {t("decks.editList")}
           </Button>
         )}
         <Button onClick={onEdit} size="sm" variant="outline">
