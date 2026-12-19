@@ -138,9 +138,9 @@ export function DeckSummaryCard({
 
       <div className="grid grid-cols-3 gap-2">
         {[
-          { label: t("decks.zoneMain"), value: deck.mainCount, max: 60 },
-          { label: t("decks.zoneMaterial"), value: deck.materialCount, max: 12 },
-          { label: t("decks.zoneSide"), value: deck.sideCount },
+          { label: t("decks.zoneMain"), value: deck.mainCount, limit: "≥60" },
+          { label: t("decks.zoneMaterial"), value: deck.materialCount, limit: "12" },
+          { label: t("decks.zoneSide"), value: deck.sideCount, limit: "15" },
         ].map((z) => (
           <div
             key={z.label}
@@ -151,7 +151,7 @@ export function DeckSummaryCard({
             </div>
             <div className="font-mono text-sm font-semibold text-white">
               {z.value}
-              {z.max && <span className="text-slate-500">/{z.max}</span>}
+              <span className="text-slate-500">/{z.limit}</span>
             </div>
           </div>
         ))}

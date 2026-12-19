@@ -139,6 +139,8 @@ export const deckCards = sqliteTable("deck_cards", {
 }, (table) => ({
   deckIdIdx: index("deck_cards_deck_id_idx").on(table.deckId),
   cardSlugIdx: index("deck_cards_card_slug_idx").on(table.cardSlug),
+  // Created by deck-cards-unique-migration.ts after merging duplicate rows.
+  deckZoneCardIdx: uniqueIndex("deck_cards_deck_zone_card_idx").on(table.deckId, table.zone, table.cardSlug),
 }));
 
 // ---------------------------------------------------------------------------

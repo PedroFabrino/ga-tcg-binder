@@ -1,16 +1,34 @@
 import { describe, expect, it, vi } from "vitest";
 import { eq, inArray } from "drizzle-orm";
-import * as catalogRepository from "@/db/repositories/catalog-repository";
+import { upsertCatalogCard } from "@/db/repositories/catalog-repository";
 import { createTestDb } from "@/db/test-utils";
 import { cardEditionFaces, cardEditions, cards, deckCards, decks, users } from "@/db/schema";
 import {
   createDeckService,
   DeckNotFoundError,
   DeckValidationError,
-  deleteDeckService,
+  DeckRuleViolationError,
+  DeckUnresolvedCardsError,
+  deleteDeckForUser,
   getDeckDetailService,
+  updateDeckForUser,
   updateDeckService,
 } from "./deck";
+
+// No test may reach the official API: lists resolve against the test catalog or a fake fetcher.
+vi.mock("@/services/catalog-sync", () => ({ syncSingleCardFromApi: vi.fn(async () => null) }));
+
+type TestDb = Awaited<ReturnType<typeof createTestDb>>["db"];
+
+/** Stands in for the official API: every name it is asked for becomes a catalog card. */
+function fakeApi(db: TestDb, known?: string[]) {
+  return vi.fn(async (name: string) => {
+    if (known && !known.includes(name)) return null;
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    await upsertCatalogCard({ slug, name, element: "NORM", class: "ALL", type: "ACTION" }, db);
+    return { cardSlug: slug, editionId: `${slug}-ed` };
+  });
+}
 
 const user = {
   id: "deck-service-user",
@@ -21,15 +39,16 @@ const user = {
 };
 
 describe("deck service", () => {
-  it("creates an Omnidex deck and its missing catalog card", async () => {
+  it("creates an Omnidex deck, fetching cards the catalog lacks", async () => {
     const { db } = await createTestDb();
     await db.insert(users).values(user);
+    const api = fakeApi(db);
 
     const { id } = await createDeckService(user.id, {
       name: "  Slime &amp; Swarm  ",
       champion: "  Silvie  ",
       omnidexText: "# Material Deck\n1 Silvie\n# Main Deck\n4 Rousing Slime",
-    }, db);
+    }, db, api);
 
     const [deck] = await db.select().from(decks).where(eq(decks.id, id));
     const deckCardRows = await db.select().from(deckCards).where(eq(deckCards.deckId, id));
@@ -48,24 +67,52 @@ describe("deck service", () => {
       expect.objectContaining({ cardSlug: "rousing-slime", zone: "main", quantity: 4 }),
     ]));
     expect(slime).toMatchObject({ name: "Rousing Slime" });
+    expect(api).toHaveBeenCalledTimes(2);
   });
 
-  it("does not persist a deck when importing a missing catalog card fails", async () => {
+  it("rejects a list with unknown names, saves nothing, and creates no placeholder cards", async () => {
     const { db } = await createTestDb();
     await db.insert(users).values(user);
-    const upsertCatalogCard = vi
-      .spyOn(catalogRepository, "upsertCatalogCard")
-      .mockRejectedValueOnce(new Error("Catalog unavailable"));
 
-    await expect(
-      createDeckService(user.id, {
-        name: "Failed import",
-        omnidexText: "1 Missing Card",
-      }, db)
-    ).rejects.toThrow("Catalog unavailable");
+    const attempt = createDeckService(user.id, {
+      name: "Typos",
+      omnidexText: "# Main Deck\n4 Fireball\n2 Firebal\n1 Not A Card",
+    }, db, fakeApi(db, ["Fireball"]));
 
+    await expect(attempt).rejects.toBeInstanceOf(DeckUnresolvedCardsError);
+    await expect(attempt).rejects.toMatchObject({ cardNames: ["Firebal", "Not A Card"] });
     expect(await db.select().from(decks)).toEqual([]);
-    upsertCatalogCard.mockRestore();
+    expect(await db.select().from(cards).where(eq(cards.type, "UNKNOWN"))).toEqual([]);
+  });
+
+  it("blocks more than 4 copies of a card in the Main Deck, counting repeated lines", async () => {
+    const { db } = await createTestDb();
+    await db.insert(users).values(user);
+
+    const attempt = createDeckService(user.id, {
+      name: "Too many",
+      omnidexText: "# Main Deck\n3 Fireball\n2 Fireball\n# Sideboard\n4 Dispel",
+    }, db, fakeApi(db));
+
+    await expect(attempt).rejects.toBeInstanceOf(DeckRuleViolationError);
+    await expect(attempt).rejects.toMatchObject({
+      issues: [expect.objectContaining({ code: "mainCopyLimit", cardNames: ["Fireball"], actual: 5 })],
+    });
+    expect(await db.select().from(decks)).toEqual([]);
+  });
+
+  it("merges repeated lines and returns rule warnings without blocking the save", async () => {
+    const { db } = await createTestDb();
+    await db.insert(users).values(user);
+
+    const { id, warnings } = await createDeckService(user.id, {
+      name: "Under construction",
+      omnidexText: "# Main Deck\n2 Fireball\n2 Fireball",
+    }, db, fakeApi(db));
+
+    const rows = await db.select().from(deckCards).where(eq(deckCards.deckId, id));
+    expect(rows).toEqual([expect.objectContaining({ cardSlug: "fireball", quantity: 4 })]);
+    expect(warnings).toEqual([expect.objectContaining({ code: "mainBelowMinimum", actual: 4, limit: 60 })]);
   });
 
   it("updates and deletes an existing deck", async () => {
@@ -91,7 +138,8 @@ describe("deck service", () => {
         champion: "Lorraine",
         omnidexText: "# Material Deck\n1 Lorraine\n# Main Deck\n2 Fireball",
       },
-      db
+      db,
+      fakeApi(db)
     );
 
     const [reloadedDeck] = await db.select().from(decks).where(eq(decks.id, "deck-to-update"));
@@ -103,7 +151,7 @@ describe("deck service", () => {
     expect(newCards.find((c) => c.zone === "material")?.cardSlug).toBe("lorraine");
     expect(newCards.find((c) => c.zone === "main")?.quantity).toBe(2);
 
-    await deleteDeckService("deck-to-update", db);
+    await deleteDeckForUser(user.id, "deck-to-update", db);
 
     const [deletedDeck] = await db.select().from(decks).where(eq(decks.id, "deck-to-update"));
     expect(deletedDeck).toBeUndefined();
@@ -116,8 +164,43 @@ describe("deck service", () => {
       .rejects.toBeInstanceOf(DeckValidationError);
     await expect(updateDeckService("missing", {}, db))
       .rejects.toBeInstanceOf(DeckNotFoundError);
-    await expect(deleteDeckService("missing", db))
+    await expect(deleteDeckForUser(user.id, "missing", db))
       .rejects.toBeInstanceOf(DeckNotFoundError);
+  });
+
+  it("only lets a deck's owner update or delete it", async () => {
+    const { db } = await createTestDb();
+    await db.insert(users).values([user, { id: "intruder", friendCode: "GA-INTRU1" }]);
+    await db.insert(decks).values({ id: "owned", userId: user.id, name: "Mine" });
+
+    await expect(updateDeckForUser("intruder", "owned", { name: "Hacked" }, db))
+      .rejects.toBeInstanceOf(DeckNotFoundError);
+    await expect(deleteDeckForUser("intruder", "owned", db))
+      .rejects.toBeInstanceOf(DeckNotFoundError);
+
+    const [deck] = await db.select().from(decks).where(eq(decks.id, "owned"));
+    expect(deck?.name).toBe("Mine");
+
+    await updateDeckForUser(user.id, "owned", { name: "Still mine" }, db);
+    const [renamed] = await db.select().from(decks).where(eq(decks.id, "owned"));
+    expect(renamed?.name).toBe("Still mine");
+  });
+
+  it("leaves the deck untouched when an update's list is rejected", async () => {
+    const { db } = await createTestDb();
+    await db.insert(users).values(user);
+    const { id } = await createDeckService(user.id, {
+      name: "Stable",
+      omnidexText: "# Main Deck\n4 Fireball",
+    }, db, fakeApi(db));
+
+    await expect(updateDeckService(id, { name: "Renamed", omnidexText: "# Main Deck\n4 Nope" }, db, fakeApi(db, [])))
+      .rejects.toBeInstanceOf(DeckUnresolvedCardsError);
+
+    const [deck] = await db.select().from(decks).where(eq(decks.id, id));
+    expect(deck?.name).toBe("Stable");
+    const rows = await db.select().from(deckCards).where(eq(deckCards.deckId, id));
+    expect(rows).toEqual([expect.objectContaining({ cardSlug: "fireball", quantity: 4 })]);
   });
 
   it("assigns sequential priority per section and orders decks by section and priority", async () => {

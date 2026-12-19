@@ -193,14 +193,6 @@ export async function deleteDeck(
   await database.delete(decks).where(eq(decks.id, deckId));
 }
 
-export async function insertDeckCards(
-  cardsToInsert: DeckCardInsert[],
-  database = db
-): Promise<void> {
-  if (cardsToInsert.length === 0) return;
-  await database.insert(deckCards).values(cardsToInsert);
-}
-
 export async function replaceDeckCards(
   deckId: string,
   cardsToInsert: DeckCardInsert[],
@@ -216,24 +208,6 @@ export async function replaceDeckCards(
   }
 
   await database.batch(statements);
-}
-
-export async function deleteDeckCard(
-  deckCardId: string,
-  database = db
-): Promise<void> {
-  await database.delete(deckCards).where(eq(deckCards.id, deckCardId));
-}
-
-export async function updateDeckCard(
-  deckCardId: string,
-  values: Partial<Pick<DeckCardInsert, "quantity" | "assignedEditionId">>,
-  database = db
-): Promise<void> {
-  await database
-    .update(deckCards)
-    .set(values)
-    .where(eq(deckCards.id, deckCardId));
 }
 
 export async function getDeckCardsWithDetails(

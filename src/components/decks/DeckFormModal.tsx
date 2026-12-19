@@ -7,6 +7,7 @@ import { Modal } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { useTranslation } from "@/lib/i18n";
+import { deckSaveErrorMessage } from "@/lib/deck-save-error";
 
 const OMNIDEX_PLACEHOLDER = `# Material Deck
 1 Spirit of Water
@@ -72,7 +73,7 @@ export default function DeckFormModal({
           }),
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Couldn't update deck");
+        if (!res.ok) throw new Error(deckSaveErrorMessage(data, t, "Couldn't update deck"));
         handleFinish(initialDeck.id, name.trim());
       } else {
         const res = await fetch("/api/decks", {
@@ -86,7 +87,7 @@ export default function DeckFormModal({
           }),
         });
         const data = await res.json();
-        if (!res.ok || !data.id) throw new Error(data.error || "Couldn't save deck");
+        if (!res.ok || !data.id) throw new Error(deckSaveErrorMessage(data, t, "Couldn't save deck"));
         handleFinish(data.id, name.trim());
       }
     } catch (err: unknown) {

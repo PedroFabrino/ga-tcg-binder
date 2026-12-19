@@ -1,11 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
-import { ensureDefaultUserAndSeed } from "@/services/seed";
+import { auth } from "@/auth";
+import { DEFAULT_USER_ID, ensureDefaultUserAndSeed } from "@/services/seed";
 import {
   getDeckDetailService,
-  updateDeckService,
-  deleteDeckService,
-  DeckNotFoundError,
+  updateDeckForUser,
+  deleteDeckForUser,
 } from "@/services/deck";
+import { parseDeckUpdateRequest } from "@/lib/deck-update-validator";
+import { deckErrorResponse } from "../deck-error-response";
+
+async function currentUserId(): Promise<string> {
+  await ensureDefaultUserAndSeed();
+  const session = await auth();
+  // Fall back to DEFAULT_USER_ID in local/demo mode, as the other deck routes do.
+  return session?.user?.id || DEFAULT_USER_ID;
+}
 
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   try {
@@ -18,30 +27,38 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 
     return NextResponse.json(detail);
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return deckErrorResponse(error, "GET /api/decks/[id]");
   }
 }
 
 export async function PUT(req: NextRequest, { params }: { params: { id: string } }) {
+  let body: unknown;
   try {
-    const body = await req.json();
-    await updateDeckService(params.id, body);
-    return NextResponse.json({ success: true });
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Malformed JSON payload" }, { status: 400 });
+  }
+
+  const parsed = parseDeckUpdateRequest(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: parsed.error }, { status: 400 });
+  }
+
+  try {
+    const userId = await currentUserId();
+    const { warnings } = await updateDeckForUser(userId, params.id, parsed.data);
+    return NextResponse.json({ success: true, warnings });
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "Internal server error";
-    const status = error instanceof DeckNotFoundError ? 404 : 500;
-    return NextResponse.json({ error: message }, { status });
+    return deckErrorResponse(error, "PUT /api/decks/[id]");
   }
 }
 
 export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    await deleteDeckService(params.id);
+    const userId = await currentUserId();
+    await deleteDeckForUser(userId, params.id);
     return NextResponse.json({ success: true });
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "Internal server error";
-    const status = error instanceof DeckNotFoundError ? 404 : 500;
-    return NextResponse.json({ error: message }, { status });
+    return deckErrorResponse(error, "DELETE /api/decks/[id]");
   }
 }

@@ -23,7 +23,15 @@ interface DeckCardGridProps {
   addingSlug?: string | null;
 }
 
-const ZONE_SECTIONS = [
+interface ZoneSection {
+  key: "material" | "main" | "side";
+  titleKey: "decks.zoneMaterial" | "decks.zoneMain" | "decks.zoneSide";
+  hintKey: "decks.zoneMaterialHint" | "decks.zoneMainHint" | "decks.zoneSideHint";
+  max?: number;
+  min?: number;
+}
+
+const ZONE_SECTIONS: ZoneSection[] = [
   {
     key: "material" as const,
     titleKey: "decks.zoneMaterial" as const,
@@ -34,13 +42,13 @@ const ZONE_SECTIONS = [
     key: "main" as const,
     titleKey: "decks.zoneMain" as const,
     hintKey: "decks.zoneMainHint" as const,
-    max: 60,
+    min: 60,
   },
   {
     key: "side" as const,
     titleKey: "decks.zoneSide" as const,
     hintKey: "decks.zoneSideHint" as const,
-    max: 12,
+    max: 15,
   },
 ];
 
@@ -67,7 +75,7 @@ export default function DeckCardGrid({
 
   return (
     <div className="space-y-8 animate-fade-in">
-      {ZONE_SECTIONS.map(({ key, titleKey, hintKey, max }) => {
+      {ZONE_SECTIONS.map(({ key, titleKey, hintKey, max, min }) => {
         const zoneCards = cards[key] || [];
         const totalCount = zoneCards.reduce((acc, c) => acc + c.quantity, 0);
 
@@ -116,6 +124,7 @@ export default function DeckCardGrid({
                   <span className="font-mono text-xs font-medium text-slate-400">
                     {totalCount}
                     {max ? <span className="text-slate-600"> / {max}</span> : null}
+                    {min ? <span className="text-slate-600"> · {t("decks.zoneMinimum", { count: min })}</span> : null}
                   </span>
                 )}
               </div>

@@ -20,7 +20,7 @@ export interface DeckCard {
   backFace?: CardBackFaceView | null;
 }
 
-function ZoneList({ title, hint, cards, max }: { title: string; hint: string; cards: DeckCard[]; max?: number }) {
+function ZoneList({ title, hint, cards, max, min }: { title: string; hint: string; cards: DeckCard[]; max?: number; min?: number }) {
   const count = cards.reduce((s, c) => s + c.quantity, 0);
   return (
     <div>
@@ -28,6 +28,7 @@ function ZoneList({ title, hint, cards, max }: { title: string; hint: string; ca
         <h3 className="text-xs font-semibold text-white">{title}</h3>
         <span className="font-mono text-[11px] text-slate-400">
           {count}{max ? <span className="text-slate-600"> / {max}</span> : null}
+          {min ? <span className="text-slate-600"> / ≥{min}</span> : null}
         </span>
       </div>
       {cards.length === 0 ? (
@@ -98,8 +99,8 @@ export default function DeckList({ material, main, side }: { material: DeckCard[
     <div className="space-y-6">
       <CostCurve cards={main} />
       <ZoneList title="Material Deck" hint="Champions and regalia go here." cards={material} max={12} />
-      <ZoneList title="Main Deck" hint="No main deck cards yet." cards={main} max={60} />
-      <ZoneList title="Sideboard" hint="No sideboard cards." cards={side} />
+      <ZoneList title="Main Deck" hint="No main deck cards yet." cards={main} min={60} />
+      <ZoneList title="Sideboard" hint="No sideboard cards." cards={side} max={15} />
     </div>
   );
 }

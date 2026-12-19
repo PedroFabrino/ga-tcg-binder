@@ -1,6 +1,6 @@
 import { db } from "../index";
 import { cardEditionFaces, cards, deckCards } from "../schema";
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 
 export type CardFaceDatabase = typeof db;
 export type CardEditionFaceRow = typeof cardEditionFaces.$inferSelect;
@@ -62,7 +62,9 @@ export async function findCardByFaceName(
 
 /**
  * Re-points deck rows that reference an unresolved placeholder card named like
- * a known face to that face's front card. Returns how many rows moved.
+ * a known face to that face's front card. When the deck already lists the
+ * front card in the same zone, the quantities merge into that row. Returns how
+ * many placeholder rows were fixed.
  */
 export async function remapPlaceholderDeckCardsToFaces(
   database: CardFaceDatabase = db
@@ -73,17 +75,37 @@ export async function remapPlaceholderDeckCardsToFaces(
     .innerJoin(cardEditionFaces, sql`lower(${cardEditionFaces.name}) = lower(${cards.name})`)
     .where(eq(cards.type, PLACEHOLDER_CARD_TYPE));
 
-  let moved = 0;
-  const seen = new Set<string>();
+  const frontByPlaceholder = new Map<string, string>();
   for (const { placeholderSlug, frontSlug } of placeholders) {
-    if (seen.has(placeholderSlug) || placeholderSlug === frontSlug) continue;
-    seen.add(placeholderSlug);
-    const rows = await database
-      .update(deckCards)
-      .set({ cardSlug: frontSlug, assignedEditionId: null })
-      .where(eq(deckCards.cardSlug, placeholderSlug))
-      .returning({ id: deckCards.id });
-    moved += rows.length;
+    if (placeholderSlug !== frontSlug && !frontByPlaceholder.has(placeholderSlug)) {
+      frontByPlaceholder.set(placeholderSlug, frontSlug);
+    }
   }
-  return moved;
+  if (frontByPlaceholder.size === 0) return 0;
+
+  const rows = await database
+    .select()
+    .from(deckCards)
+    .where(inArray(deckCards.cardSlug, [...frontByPlaceholder.keys()]));
+
+  for (const row of rows) {
+    const frontSlug = frontByPlaceholder.get(row.cardSlug)!;
+    const [target] = await database
+      .select()
+      .from(deckCards)
+      .where(and(eq(deckCards.deckId, row.deckId), eq(deckCards.zone, row.zone), eq(deckCards.cardSlug, frontSlug)))
+      .limit(1);
+    if (target) {
+      await database.batch([
+        database.update(deckCards).set({ quantity: target.quantity + row.quantity }).where(eq(deckCards.id, target.id)),
+        database.delete(deckCards).where(eq(deckCards.id, row.id)),
+      ]);
+    } else {
+      await database
+        .update(deckCards)
+        .set({ cardSlug: frontSlug, assignedEditionId: null })
+        .where(eq(deckCards.id, row.id));
+    }
+  }
+  return rows.length;
 }

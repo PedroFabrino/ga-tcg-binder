@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { DEFAULT_USER_ID, ensureDefaultUserAndSeed, migrateDefaultUserDataToUser } from "@/services/seed";
-import { DeckValidationError, getUserDecksSummary, createDeckService } from "@/services/deck";
+import { getUserDecksSummary, createDeckService } from "@/services/deck";
+import { deckErrorResponse } from "./deck-error-response";
 import { auth } from "@/auth";
 
 export async function GET(req: NextRequest) {
@@ -27,7 +28,8 @@ export async function POST(req: NextRequest) {
     await ensureDefaultUserAndSeed();
     const session = await auth();
     const body = await req.json();
-    const userId = body.userId || session?.user?.id || DEFAULT_USER_ID;
+    // A signed-in user always creates decks for themselves; body.userId is only for local/demo mode.
+    const userId = session?.user?.id || body.userId || DEFAULT_USER_ID;
 
     const result = await createDeckService(userId, {
       name: body.name,
@@ -36,10 +38,8 @@ export async function POST(req: NextRequest) {
       omnidexText: body.omnidexText,
     });
 
-    return NextResponse.json({ id: result.id, success: true });
+    return NextResponse.json({ id: result.id, success: true, warnings: result.warnings });
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "Internal server error";
-    const status = error instanceof DeckValidationError ? 400 : 500;
-    return NextResponse.json({ error: message }, { status });
+    return deckErrorResponse(error, "POST /api/decks");
   }
 }
