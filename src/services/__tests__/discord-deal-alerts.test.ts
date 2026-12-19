@@ -609,6 +609,106 @@ describe("Discord Deal Alerts Matcher and Notifier", () => {
     expect(content).toContain("🔴 Fireball (Baú da Liliana) - DOA - R$ 10,00");
   });
 
+  it("names the store on linked lines in every section, for Discord and Root", () => {
+    const linkedListing = (
+      overrides: Partial<MarketCard> & Pick<MarketCard, "id" | "storeId" | "cardName">
+    ): MarketCard => ({
+      cardSlug: overrides.cardName.toLowerCase().replace(/[^a-z]+/g, "-"),
+      editionId: null,
+      rawName: overrides.cardName,
+      setPrefix: "ALC",
+      quantity: 1,
+      price: "R$ 304,91",
+      priceNumeric: 304.91,
+      tcgPrice: null,
+      tcgPriceNumeric: null,
+      quality: "NM",
+      isFoil: false,
+      itemId: overrides.id,
+      productUrl: null,
+      vendorName: null,
+      vendorUrl: null,
+      firstSeenAt: new Date(),
+      lastStockedAt: null,
+      lastSeenAt: new Date(),
+      updatedAt: new Date(),
+      ...overrides,
+    });
+
+    const matches: DealAlertMatch[] = [
+      {
+        collectorId: testCollectorId,
+        recipientId: discordUserId,
+        listing: linkedListing({
+          id: "mc_carter",
+          storeId: "baudaliliana",
+          cardName: "Carter, Synthetic Reaper",
+          productUrl:
+            "https://www.baudaliliana.com.br/grand-archive/cards/ga-carter-synthetic-reaper-alc",
+        }),
+        source: { kind: "hard", deckId: "deck_ciel", deckName: "Fire Coup Ciel", missingQuantity: 1 },
+        storeName: "Baú da Liliana",
+      },
+      {
+        collectorId: testCollectorId,
+        recipientId: discordUserId,
+        listing: linkedListing({
+          id: "mc_uther",
+          storeId: "myp",
+          cardName: "Uther, Illustrious King",
+          setPrefix: "RDO",
+          rawName: "Uther, Illustrious King (RDO 360)",
+          price: "R$ 10,00",
+          priceNumeric: 10,
+          productUrl: "https://mypcards.com/grandarchive/produto/386257/uther-illustrious-king",
+        }),
+        source: { kind: "shared", deckId: "deck_seiryuu", deckName: "Wind Seiryuu", sharedQuantity: 1 },
+        storeName: "MyP Cards",
+      },
+      {
+        collectorId: testCollectorId,
+        recipientId: discordUserId,
+        listing: linkedListing({
+          id: "mc_ascension",
+          storeId: "lootcards",
+          cardName: "Spirit Blade: Ascension",
+          setPrefix: "DOA Alter",
+          price: "R$ 290,00",
+          priceNumeric: 290,
+          productUrl: "https://lootcards.store/carta/spirit-blade-ascension",
+        }),
+        source: { kind: "personal-want", desiredQuantity: 1 },
+        storeName: "Lootcards",
+      },
+    ];
+    const now = new Date("2026-12-19T12:24:00Z");
+
+    const discord = formatDealAlertMessage(matches, now);
+    expect(discord).toContain(
+      "🔴 [Carter, Synthetic Reaper](<https://www.baudaliliana.com.br/grand-archive/cards/ga-carter-synthetic-reaper-alc>) (Baú da Liliana) - ALC - R$ 304,91"
+    );
+    expect(discord).toMatch(/🟡 \[Uther, Illustrious King\]\(<[^>]+>\) \(MyP Cards\) - RDO/);
+    expect(discord).toContain(
+      "🎯 [Spirit Blade: Ascension](<https://lootcards.store/carta/spirit-blade-ascension>) (Lootcards) - DOA Alter - R$ 290,00"
+    );
+
+    const root = formatDealAlertMessage(matches, now, true);
+    expect(root).toContain(
+      "🔴 [Carter, Synthetic Reaper](https://www.baudaliliana.com.br/grand-archive/cards/ga-carter-synthetic-reaper-alc) (Baú da Liliana) - ALC - R$ 304,91"
+    );
+    expect(root).toContain(
+      "🎯 [Spirit Blade: Ascension](https://lootcards.store/carta/spirit-blade-ascension) (Lootcards) - DOA Alter - R$ 290,00"
+    );
+
+    for (const content of [discord, root]) {
+      const cardLines = content.split("\n").filter((line) => /^[🔴🟡🎯]/u.test(line));
+      expect(cardLines).toHaveLength(3);
+      for (const line of cardLines) {
+        expect(line).toMatch(/\) \([^)]+\) - /);
+      }
+    }
+  });
+
   it("formats deal alert message and summary in pt-BR when locale is pt-BR", () => {
     const matches: DealAlertMatch[] = [
       {
