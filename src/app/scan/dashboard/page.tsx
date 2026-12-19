@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import {
   Smartphone,
@@ -33,6 +32,7 @@ import type {
   WsCardUpdateFinishMessage,
   ScanFrameDebugData,
 } from "@ga/contracts";
+import { CardImage } from "@/components/CardImage";
 
 interface ScannedSessionCard extends CommittedCardPayload {
   persisted?: boolean;
@@ -359,14 +359,7 @@ export default function ScannerDashboardPage() {
               {/* High-Resolution Artwork */}
               <div className="relative w-64 h-[358px] rounded-xl overflow-hidden shadow-2xl border-2 border-zinc-700 bg-zinc-900 group">
                 {heroCard.imageUrl ? (
-                  <Image
-                    src={heroCard.imageUrl}
-                    alt={heroCard.cardName}
-                    fill
-                    className="object-cover"
-                    sizes="256px"
-                    priority
-                  />
+                  <CardImage src={heroCard.imageUrl} alt={heroCard.cardName} editionId={heroCard.editionId} className="h-full w-full" />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center text-zinc-600">
                     <Layers className="w-12 h-12" />
@@ -652,13 +645,7 @@ export default function ScannerDashboardPage() {
                 >
                   <div className="relative w-11 h-14 rounded overflow-hidden flex-shrink-0 bg-zinc-900 border border-zinc-800">
                     {card.imageUrl ? (
-                      <Image
-                        src={card.imageUrl}
-                        alt={card.cardName}
-                        fill
-                        className="object-cover"
-                        sizes="44px"
-                      />
+                      <CardImage src={card.imageUrl} alt={card.cardName} editionId={card.editionId} compact className="h-full w-full" />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center text-zinc-700">
                         <Layers className="w-5 h-5" />

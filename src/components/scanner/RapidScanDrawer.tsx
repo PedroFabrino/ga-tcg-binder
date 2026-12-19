@@ -3,6 +3,7 @@
 import { RefreshCw, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { CardMatchResult, CardVariant } from "@/lib/scanner/contracts";
+import { CardImage } from "@/components/CardImage";
 
 export interface QueuedScan {
   key: number;
@@ -32,7 +33,7 @@ export function RapidScanDrawer({ items, onUndo, onChangeVariant }: Props) {
             key={key}
             className="flex w-56 shrink-0 items-center gap-2 rounded-lg border border-white/[0.08] bg-slate-800 p-2"
           >
-            <img src={candidate.imageUrl} alt={candidate.cardName} className="h-14 w-10 rounded object-cover" />
+            <CardImage src={candidate.imageUrl} alt={candidate.cardName} compact className="h-14 w-10 shrink-0 rounded" />
             <div className="flex min-w-0 flex-1 flex-col">
               <span className="truncate text-sm text-slate-200">{candidate.cardName}</span>
               <span className="text-xs text-cyan-400">{Math.round(candidate.confidence)}%</span>

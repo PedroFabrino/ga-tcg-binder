@@ -13,7 +13,7 @@ import { getElementColor } from "@/lib/elements";
 import { useTranslation } from "@/lib/i18n";
 import { draftKey, type DraftCard } from "@/lib/deck-draft";
 import type { DeckRuleZone } from "@/lib/deck-rules";
-import { FlippableCardName } from "../FlippableCardName";
+import { FlippableCardName } from "@/components/FlippableCardName";
 import { ZONE_LABEL_KEYS } from "./zone-labels";
 
 const ZONES: DeckRuleZone[] = ["main", "material", "side"];

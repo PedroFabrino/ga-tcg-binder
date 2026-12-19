@@ -3,11 +3,12 @@
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, Gem, Lock } from "lucide-react";
 import TiltCard from "@/components/TiltCard";
-import { CardArt, QuantityStepper } from "@/components/common";
+import { QuantityStepper } from "@/components/common";
 import { getElementClass } from "@/lib/elements";
 import { CardPreviewTrigger } from "@/components/CardHoverPreview";
 import type { CollectionItem, CollectionActions } from "./types";
 import { Button } from "@/components/ui/button";
+import { CardImage } from "@/components/CardImage";
 
 const PER_PAGE = 9;
 
@@ -64,7 +65,7 @@ function BinderSlot({ item, onQuantity, onToggleDedicated }: { item: CollectionI
           as="div"
           className={`pocket-slot cursor-pointer ${item.foil ? "foil-static" : ""}`}
         >
-          <CardArt src={item.imageUrl} alt={item.cardName} className="absolute inset-0 h-full w-full" />
+          <CardImage src={item.imageUrl} alt={item.cardName} cardSlug={item.cardSlug} editionId={item.editionId} className="absolute inset-0 h-full w-full" flipButtonClassName="bottom-auto right-1.5 top-8 h-6 w-6" />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/[0.06] via-transparent to-black/70" />
           <div className="absolute left-1.5 top-1.5 z-[5] flex flex-col gap-1">
             <span className="rounded-md bg-black/70 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white backdrop-blur">x{item.quantity}</span>

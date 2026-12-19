@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { createTestDb } from "@/db/test-utils";
 import { cardEditionFaces, cardEditions, cards, deckCards, decks, users } from "@/db/schema";
+import { getFlipFaceIndex } from "@/services/card-faces";
 import {
   findCardByFaceName,
   queryFacesByEditionIds,
@@ -37,6 +38,16 @@ async function seedFlipCard() {
 }
 
 describe("card face repository", () => {
+  it("builds the site-wide flip index keyed by printing, front picture and slug", async () => {
+    const db = await seedFlipCard();
+    const back = { name: "Seiryuu, Azure Dragon", imageUrl: "https://img/back.jpg" };
+    expect(await getFlipFaceIndex(db)).toEqual({
+      byEdition: { "front-ed": back },
+      byFrontImage: { "https://img/front.jpg": back },
+      bySlug: { "fabled-azurite-fatestone": back },
+    });
+  });
+
   it("finds faces by printing", async () => {
     const db = await seedFlipCard();
     expect(await queryFacesByEditionIds(["front-ed"], db)).toEqual([

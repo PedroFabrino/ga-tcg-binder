@@ -1,5 +1,5 @@
 import { db } from "../index";
-import { cardEditionFaces, cards, deckCards } from "../schema";
+import { cardEditionFaces, cardEditions, cards, deckCards } from "../schema";
 import { and, eq, inArray, sql } from "drizzle-orm";
 
 export type CardFaceDatabase = typeof db;
@@ -39,6 +39,20 @@ export async function queryFacesByEditionIds(
     .select()
     .from(cardEditionFaces)
     .where(inArray(cardEditionFaces.editionId, editionIds));
+}
+
+/** Every back face with its front printing's picture, for the site-wide flip index. */
+export async function queryAllFacesWithFront(database: CardFaceDatabase = db) {
+  return database
+    .select({
+      editionId: cardEditionFaces.editionId,
+      cardSlug: cardEditionFaces.cardSlug,
+      name: cardEditionFaces.name,
+      imageUrl: cardEditionFaces.imageUrl,
+      frontImageUrl: cardEditions.imageUrl,
+    })
+    .from(cardEditionFaces)
+    .innerJoin(cardEditions, eq(cardEditionFaces.editionId, cardEditions.id));
 }
 
 /**

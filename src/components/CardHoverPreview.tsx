@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useRef, useState, useCallback } from "react";
 import { Loader2 } from "lucide-react";
 import { ElementBadge } from "@/components/common";
+import { useBackFace } from "@/hooks/use-back-face";
 
 interface CardPreviewData {
   name: string;
@@ -248,6 +249,9 @@ export function CardPreviewTrigger({
   as?: any;
 }) {
   const { showPreview, updatePosition, hidePreview } = useCardHover();
+  // Flip cards show both faces; the back comes from the shared flip index unless given.
+  const backFace = useBackFace({ imageUrl, cardSlug: slug });
+  const resolvedBackImageUrl = backImageUrl ?? backFace?.imageUrl ?? null;
 
   const handleMouseEnter = (e: React.MouseEvent) => {
     showPreview(
@@ -255,7 +259,7 @@ export function CardPreviewTrigger({
         name: name || slug || "Card",
         slug,
         imageUrl,
-        backImageUrl,
+        backImageUrl: resolvedBackImageUrl,
         element,
       },
       e

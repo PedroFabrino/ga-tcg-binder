@@ -3,9 +3,10 @@
 import React, { useState, useEffect } from "react";
 import { Check, MessageSquare } from "lucide-react";
 import { FulfillmentReport, CANONICAL_ELEMENT_ORDER } from "@ga/contracts";
-import { ElementBadge, FoilBadge, CardArt } from "@/components/common";
+import { ElementBadge, FoilBadge } from "@/components/common";
 import { CardPreviewTrigger } from "@/components/CardHoverPreview";
 import { useTranslation } from "@/lib/i18n";
+import { CardImage } from "@/components/CardImage";
 
 interface FulfillmentPickListProps {
   report: FulfillmentReport;
@@ -105,10 +106,12 @@ export default function FulfillmentPickList({
                           imageUrl={entry.imageUrl || undefined}
                           className="flex items-center gap-3 min-w-0"
                         >
-                          <CardArt
+                          <CardImage
                             src={entry.imageUrl}
                             alt={entry.cardName}
-                            className="h-12 w-9 shrink-0 rounded border border-slate-700/80 object-cover shadow-sm"
+                            cardSlug={entry.cardSlug}
+                            compact
+                            className="h-12 w-9 shrink-0 rounded border border-slate-700/80 shadow-sm"
                           />
                           <span
                             className={`truncate text-sm font-medium ${

@@ -1,11 +1,11 @@
 "use client";
 
-import Image from "next/image";
 import { Store, ShoppingCart, ExternalLink, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ToastProvider";
 import { useTranslation } from "@/lib/i18n";
 import type { AggregatedShortageCard } from "@/services/shortage";
+import { CardImage } from "@/components/CardImage";
 
 interface ShortageCardRowProps {
   card: AggregatedShortageCard;
@@ -43,19 +43,7 @@ export default function ShortageCardRow({
       {/* Left: Card art + details */}
       <div className="flex items-start gap-3.5">
         <div className="relative h-16 w-12 shrink-0 overflow-hidden rounded-lg border border-white/[0.08] bg-slate-900">
-          {card.imageUrl ? (
-            <Image
-              src={card.imageUrl}
-              alt={card.cardName}
-              fill
-              sizes="48px"
-              className="object-cover"
-            />
-          ) : (
-            <div className="flex h-full w-full items-center justify-center font-mono text-xs text-slate-600">
-              GA
-            </div>
-          )}
+          <CardImage src={card.imageUrl} alt={card.cardName} cardSlug={card.cardSlug} compact className="h-full w-full" />
         </div>
 
         <div>

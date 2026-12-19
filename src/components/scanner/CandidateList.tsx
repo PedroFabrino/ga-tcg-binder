@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { CardMatchResult, CardVariant } from "@/lib/scanner/contracts";
 import { VariantSelector } from "./VariantSelector";
+import { CardImage } from "@/components/CardImage";
 
 interface Props {
   candidates: CardMatchResult[];
@@ -37,19 +38,21 @@ export function CandidateList({ candidates, onSelect, onRetake }: Props) {
             key={c.editionId}
             className={`rounded-xl border bg-slate-900 p-2 ${active ? "border-cyan-400/50" : "border-white/[0.08]"}`}
           >
-            <button type="button" className="flex w-full items-center gap-3 text-left" onClick={() => setSelected(c.editionId)}>
-              <img src={c.imageUrl} alt={c.cardName} className="h-16 w-12 rounded object-cover" />
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-medium text-slate-100">{c.cardName}</div>
-                <div className="text-xs text-slate-400">
-                  {c.setPrefix} #{c.collectorNumber}
-                  {c.signals.ocrFallback && <span className="ml-2 text-amber-300">Verify set</span>}
+            <div className="flex w-full items-center gap-3">
+              <CardImage src={c.imageUrl} alt={c.cardName} editionId={c.editionId} compact className="h-16 w-12 shrink-0 rounded" />
+              <button type="button" className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => setSelected(c.editionId)}>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-medium text-slate-100">{c.cardName}</div>
+                  <div className="text-xs text-slate-400">
+                    {c.setPrefix} #{c.collectorNumber}
+                    {c.signals.ocrFallback && <span className="ml-2 text-amber-300">Verify set</span>}
+                  </div>
                 </div>
-              </div>
-              <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${badgeClass(c.confidence)}`}>
-                {Math.round(c.confidence)}%
-              </span>
-            </button>
+                <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${badgeClass(c.confidence)}`}>
+                  {Math.round(c.confidence)}%
+                </span>
+              </button>
+            </div>
             {active && (
               <div className="mt-2 flex items-center justify-between gap-2">
                 <VariantSelector value={variant} onChange={setVariant} />

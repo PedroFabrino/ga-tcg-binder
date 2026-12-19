@@ -36,6 +36,7 @@ Rules are **hard** for all new and modified code. Existing violations are tracke
 
 ### Duplication
 
+- **Card pictures use `CardImage`** (`src/components/CardImage.tsx`) and card names in list rows use `FlippableCardName`; hover previews use `CardPreviewTrigger`. All three find flip cards' back faces in the shared flip index (`/api/catalog/faces`), so no view loads back faces itself. Never render a card picture with a raw `<img>` or `next/image`; `card-image-usage.test.ts` enforces this.
 - On the **second copy** of non-trivial logic (more than ~5 lines, or any business rule), extract a helper. Place it in the feature module first; promote to `packages/` only when both web and mobile need it.
 
 ### Quality

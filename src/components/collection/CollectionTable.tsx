@@ -1,11 +1,12 @@
 "use client";
 
 import { Lock, Unlock } from "lucide-react";
-import { ElementBadge, FoilBadge, LowPopBadge, QuantityStepper, CardArt } from "@/components/common";
+import { ElementBadge, FoilBadge, LowPopBadge, QuantityStepper } from "@/components/common";
 import { formatPopulation } from "@/lib/elements";
 import { CardPreviewTrigger } from "@/components/CardHoverPreview";
 import { useTranslation } from "@/lib/i18n";
 import type { CollectionItem, CollectionActions } from "./types";
+import { CardImage } from "@/components/CardImage";
 
 export default function CollectionTable({ items, onQuantity, onToggleDedicated }: { items: CollectionItem[] } & CollectionActions) {
 const { t } = useTranslation();
@@ -36,7 +37,7 @@ return (
                     className="shrink-0 cursor-pointer"
                   >
                     <div className={`relative h-12 w-9 overflow-hidden rounded-md border border-white/[0.08] hover:border-cyan-400/50 transition-colors ${item.foil ? "foil-static" : ""}`}>
-                      <CardArt src={item.imageUrl} alt={item.cardName} className="h-full w-full" />
+                      <CardImage src={item.imageUrl} alt={item.cardName} cardSlug={item.cardSlug} editionId={item.editionId} compact className="h-full w-full" />
                     </div>
                   </CardPreviewTrigger>
                   <div className="min-w-0">

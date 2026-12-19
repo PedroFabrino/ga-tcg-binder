@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { SetChecklistReportCard } from "@ga/contracts";
+import { CardImage } from "@/components/CardImage";
 
 interface Props {
   card: SetChecklistReportCard;
@@ -56,19 +57,23 @@ export default function SetChecklistCard({
       {/* Card image */}
       <div className="relative aspect-[2.5/3.5] w-full overflow-hidden rounded-t-xl bg-slate-900/60">
         {card.imageUrl ? (
-          <button
-            type="button"
-            className="group/img h-full w-full cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/50"
-            onClick={() => setPreviewOpen(true)}
-            aria-label={`${card.cardName} - ${t("sets.checklist.previewCard")}`}
-          >
-            <img
+          <>
+            <CardImage
               src={card.imageUrl}
               alt={card.cardName}
-              className="h-full w-full object-cover transition-transform duration-300 group-hover/img:scale-105"
-              loading="lazy"
+              cardSlug={card.cardSlug}
+              editionId={card.preferredEditionId}
+              className="h-full w-full"
+              imgClassName="transition-transform duration-300 group-hover:scale-105"
             />
-          </button>
+            {/* Opens the large preview; the flip button sits above it. */}
+            <button
+              type="button"
+              className="absolute inset-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/50"
+              onClick={() => setPreviewOpen(true)}
+              aria-label={`${card.cardName} - ${t("sets.checklist.previewCard")}`}
+            />
+          </>
         ) : (
           <div className="flex h-full w-full items-center justify-center">
             <PackageIcon className="h-8 w-8 text-slate-600" />
@@ -216,10 +221,13 @@ export default function SetChecklistCard({
           </DialogHeader>
           {card.imageUrl && (
             <div className="my-2 max-h-[65vh] overflow-hidden rounded-lg">
-              <img
+              <CardImage
                 src={card.imageUrl}
                 alt={card.cardName}
-                className="max-h-[60vh] w-auto object-contain shadow-2xl"
+                cardSlug={card.cardSlug}
+                editionId={card.preferredEditionId}
+                className="aspect-[2.5/3.5] max-h-[60vh] w-auto shadow-2xl"
+                imgClassName="object-contain"
               />
             </div>
           )}

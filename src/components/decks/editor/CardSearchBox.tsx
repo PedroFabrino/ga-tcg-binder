@@ -9,6 +9,7 @@ import { useCardSuggest, type CardSuggestionView } from "@/hooks/use-card-sugges
 import { parseQuantityPrefix, roomFor, type DraftCard, type DraftCardInfo } from "@/lib/deck-draft";
 import type { DeckRuleZone } from "@/lib/deck-rules";
 import { ZONE_LABEL_KEYS } from "./zone-labels";
+import { CardImage } from "@/components/CardImage";
 
 interface CardSearchBoxProps {
   draftCards: DraftCard[];
@@ -133,12 +134,7 @@ export function CardSearchBox({ draftCards, onAdd }: CardSearchBoxProps) {
                 } ${full ? "cursor-not-allowed opacity-50" : ""}`}
                 title={full ? t("decks.editorMaxCopies") : undefined}
               >
-                {card.imageUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={card.imageUrl} alt="" className="h-9 w-7 shrink-0 rounded object-cover" />
-                ) : (
-                  <span className="h-9 w-7 shrink-0 rounded bg-slate-800" />
-                )}
+                <CardImage src={card.imageUrl} alt={card.name} cardSlug={card.slug} backFace={card.backFace} compact className="h-9 w-7 shrink-0 rounded" />
                 <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: getElementColor(card.element || "NORM") }} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium text-slate-100">{card.name}</span>

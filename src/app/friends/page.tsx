@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import QRCode from "qrcode";
 import { Users, UserPlus, Copy, Check, QrCode, Sparkles, Loader2, ShieldCheck, ArrowRight, Layers } from "lucide-react";
-import { Modal, PageHeader, CardArt, ElementBadge, FoilBadge, LowPopBadge } from "@/components/common";
+import { Modal, PageHeader, ElementBadge, FoilBadge, LowPopBadge } from "@/components/common";
 import { SkeletonGrid, EmptyState } from "@/components/Skeletons";
 import { useToast } from "@/components/ToastProvider";
 import { getElementClass } from "@/lib/elements";
@@ -12,6 +12,7 @@ import { CardPreviewTrigger } from "@/components/CardHoverPreview";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useTranslation } from "@/lib/i18n";
+import { CardImage } from "@/components/CardImage";
 
 interface Friend { id: string; name: string; friendCode: string; createdAt: string }
 interface IdleCard {
@@ -134,7 +135,7 @@ function IdleBinderModal({ friend, onClose }: { friend: Friend; onClose: () => v
                   as="div"
                   className={`relative aspect-[5/4] overflow-hidden cursor-pointer ${c.foil ? "foil-static" : ""}`}
                 >
-                  <CardArt src={c.imageUrl} alt={c.cardName} className="h-full w-full object-top" />
+                  <CardImage src={c.imageUrl} alt={c.cardName} cardSlug={c.cardSlug} className="h-full w-full" imgClassName="object-top" flipButtonClassName="bottom-9" />
                   <div className="absolute left-2 top-2 z-[5]"><ElementBadge element={c.element}/></div>
                   <span className="absolute bottom-2 right-2 z-[5] rounded-full bg-black/70 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-300 backdrop-blur">{c.idleQuantity} idle</span>
                 </CardPreviewTrigger>

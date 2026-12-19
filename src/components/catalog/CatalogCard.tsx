@@ -3,10 +3,11 @@
 import { useState } from "react";
 import { Plus, Check, Sparkles, Gem, Layers, Flame, Heart, RefreshCw } from "lucide-react";
 import TiltCard from "@/components/TiltCard";
-import { CardArt, ElementBadge, RarityGem } from "@/components/common";
+import { ElementBadge, RarityGem } from "@/components/common";
+import { CardImage } from "@/components/CardImage";
 import { formatPopulation, getElementClass } from "@/lib/elements";
 import { CardPreviewTrigger } from "@/components/CardHoverPreview";
-import type { CardBackFaceView } from "@/components/FlipCardImage";
+import type { CardBackFaceView } from "@/components/CardImage";
 import { useTranslation } from "@/lib/i18n";
 import type { WantlistAddChoice, WantlistAddMode } from "@/lib/wantlist-add-mode";
 import WantlistPrompt from "./WantlistPrompt";
@@ -96,7 +97,15 @@ export default function CatalogCard({ card, onAdd, wantlistMode, onAddWant }: Ca
           as="div"
           className="relative aspect-[5/4] overflow-hidden bg-black/40 cursor-pointer"
         >
-          <CardArt src={ed?.imageUrl} alt={card.name} className="h-full w-full object-top transition-transform duration-500 group-hover:scale-105" />
+          <CardImage
+            src={ed?.imageUrl}
+            alt={card.name}
+            cardSlug={card.slug}
+            editionId={ed?.id}
+            backFace={ed?.backFace}
+            className="h-full w-full"
+            imgClassName="object-top transition-transform duration-500 group-hover:scale-105"
+          />
           <div className="absolute inset-0 bg-gradient-to-t from-[#0b0f19] via-transparent to-transparent" />
           <div className="absolute left-2.5 top-2.5 z-[5]"><ElementBadge element={card.element} /></div>
           <div className="absolute right-2.5 top-2.5 z-[5] flex flex-col items-end gap-1">

@@ -3,10 +3,11 @@
 import React, { useState, useEffect } from "react";
 import { ExternalLink, Check, Camera, MessageSquare } from "lucide-react";
 import { FulfillmentReport } from "@ga/contracts";
-import { ElementBadge, FoilBadge, CardArt } from "@/components/common";
+import { ElementBadge, FoilBadge } from "@/components/common";
 import { CardPreviewTrigger } from "@/components/CardHoverPreview";
 import { useTranslation } from "@/lib/i18n";
 import { useToast } from "@/components/ToastProvider";
+import { CardImage } from "@/components/CardImage";
 
 interface FulfillmentBuyerPacksProps {
   report: FulfillmentReport;
@@ -200,10 +201,12 @@ export default function FulfillmentBuyerPacks({
                                   imageUrl={item.imageUrl || undefined}
                                   className="flex items-center gap-2.5 min-w-0"
                                 >
-                                  <CardArt
+                                  <CardImage
                                     src={item.imageUrl}
                                     alt={item.cardName}
-                                    className="h-11 w-8 shrink-0 rounded border border-slate-700/80 object-cover shadow-sm"
+                                    cardSlug={item.cardSlug}
+                                    compact
+                                    className="h-11 w-8 shrink-0 rounded border border-slate-700/80 shadow-sm"
                                   />
                                   <span
                                     className={`truncate text-xs font-medium ${
