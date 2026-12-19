@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, Check, Sparkles, Gem, Layers, Flame, Heart } from "lucide-react";
+import { Plus, Check, Sparkles, Gem, Layers, Flame, Heart, RefreshCw } from "lucide-react";
 import TiltCard from "@/components/TiltCard";
 import { CardArt, ElementBadge, RarityGem } from "@/components/common";
 import { formatPopulation, getElementClass } from "@/lib/elements";
 import { CardPreviewTrigger } from "@/components/CardHoverPreview";
+import type { CardBackFaceView } from "@/components/FlipCardImage";
 import { useTranslation } from "@/lib/i18n";
 import type { WantlistAddChoice, WantlistAddMode } from "@/lib/wantlist-add-mode";
 import WantlistPrompt from "./WantlistPrompt";
@@ -18,6 +19,7 @@ export interface Edition {
   collectorNumber: string;
   rarity: number;
   imageUrl: string;
+  backFace?: CardBackFaceView | null;
   lowestPopulation: number;
   isLowPop: boolean;
   circulations: Circulation[];
@@ -89,6 +91,7 @@ export default function CatalogCard({ card, onAdd, wantlistMode, onAddWant }: Ca
           name={card.name}
           slug={card.slug}
           imageUrl={ed?.imageUrl}
+          backImageUrl={ed?.backFace?.imageUrl}
           element={card.element}
           as="div"
           className="relative aspect-[5/4] overflow-hidden bg-black/40 cursor-pointer"
@@ -97,6 +100,14 @@ export default function CatalogCard({ card, onAdd, wantlistMode, onAddWant }: Ca
           <div className="absolute inset-0 bg-gradient-to-t from-[#0b0f19] via-transparent to-transparent" />
           <div className="absolute left-2.5 top-2.5 z-[5]"><ElementBadge element={card.element} /></div>
           <div className="absolute right-2.5 top-2.5 z-[5] flex flex-col items-end gap-1">
+            {ed?.backFace && (
+              <span
+                className="inline-flex items-center gap-1 rounded-full border border-cyan-400/40 bg-cyan-950/85 px-2 py-0.5 text-[10px] font-bold text-cyan-200 shadow-sm"
+                title={ed.backFace.name}
+              >
+                <RefreshCw className="h-2.5 w-2.5" /> {t("common.flipCardBadge")}
+              </span>
+            )}
             {card.hasLowPopEdition && (
               <span className="gold-badge inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider">
                 <Gem className="h-2.5 w-2.5" /> Low Pop
@@ -138,6 +149,7 @@ export default function CatalogCard({ card, onAdd, wantlistMode, onAddWant }: Ca
             name={card.name}
             slug={card.slug}
             imageUrl={ed?.imageUrl}
+            backImageUrl={ed?.backFace?.imageUrl}
             element={card.element}
             className="inline-block max-w-full"
           >

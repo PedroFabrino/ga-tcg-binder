@@ -2,6 +2,7 @@
 
 import { getElementColor } from "@/lib/elements";
 import { CardPreviewTrigger } from "@/components/CardHoverPreview";
+import type { CardBackFaceView } from "@/components/FlipCardImage";
 
 export interface DeckCard {
   id: string;
@@ -16,6 +17,7 @@ export interface DeckCard {
   imageUrl?: string | null;
   costReserve?: number | null;
   costMemory?: number | null;
+  backFace?: CardBackFaceView | null;
 }
 
 function ZoneList({ title, hint, cards, max }: { title: string; hint: string; cards: DeckCard[]; max?: number }) {
@@ -39,6 +41,7 @@ function ZoneList({ title, hint, cards, max }: { title: string; hint: string; ca
                 name={c.cardName || c.cardSlug}
                 slug={c.cardSlug}
                 imageUrl={c.imageUrl}
+                backImageUrl={c.backFace?.imageUrl}
                 element={c.element}
                 className="flex-1 min-w-0"
               >

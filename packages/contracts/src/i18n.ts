@@ -12,6 +12,9 @@ export const DEFAULT_LOCALE: SupportedLocale = "en";
 export const enCatalog = {
   common: {
     close: "Close",
+    flipCardShowBack: "Flip to {name}",
+    flipCardShowFront: "Flip to the front",
+    flipCardBadge: "Flip card",
     cancel: "Cancel",
     confirm: "Confirm",
     save: "Save",
@@ -1013,6 +1016,9 @@ export type TranslationCatalog = typeof enCatalog;
 export const ptBRCatalog: TranslationCatalog = {
   common: {
     close: "Fechar",
+    flipCardShowBack: "Virar para {name}",
+    flipCardShowFront: "Virar para a frente",
+    flipCardBadge: "Carta dupla-face",
     cancel: "Cancelar",
     confirm: "Confirmar",
     save: "Salvar",

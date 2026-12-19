@@ -25,6 +25,8 @@ async function main() {
   console.log(`- Cards Synced: ${stats.cardsSynced}`);
   console.log(`- Editions Synced: ${stats.editionsSynced}`);
   console.log(`- Circulations Synced: ${stats.circulationsSynced}`);
+  console.log(`- Flip Faces Synced: ${stats.facesSynced}`);
+  console.log(`- Placeholder Deck Cards Remapped: ${stats.placeholderDeckCardsRemapped}`);
   console.log(`- Total Pages: ${stats.pagesFetched}`);
   console.log(`- Duration: ${(stats.durationMs / 1000).toFixed(1)}s`);
 }

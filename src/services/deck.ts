@@ -24,6 +24,8 @@ import {
 import {
   upsertCatalogCard,
 } from "@/db/repositories/catalog-repository";
+import { findCardByFaceName, queryFacesByEditionIds } from "@/db/repositories/card-face-repository";
+import { buildBackFaceLookup } from "@/services/card-faces";
 import { parseOmnidexText, serializeOmnidexText, decodeHtmlEntities, fetchDeckFromUrl } from "@/services/omnidex";
 import { type DeckSection, DEFAULT_DECK_SECTION, isCompetitive } from "@ga/contracts";
 
@@ -102,7 +104,9 @@ export async function buildDeckCardsFromOmnidex(
   for (const zone of zones) {
     for (const item of parsed[zone]) {
       let slug = item.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
-      const matchCard = await findCardByNameCaseInsensitive(item.name, database);
+      const matchCard =
+        (await findCardByNameCaseInsensitive(item.name, database)) ??
+        (await findCardByFaceName(item.name, database));
 
       if (matchCard) {
         slug = matchCard.slug;
@@ -207,6 +211,10 @@ export async function getDeckDetailService(
     deckEditions = await getEditionsForCardSlugs(deckSlugs, database);
   }
 
+  const backFaces = buildBackFaceLookup(
+    await queryFacesByEditionIds(deckEditions.map((e) => e.id), database)
+  );
+
   const cardsWithImages = cardsInDeck.map((c) => {
     const ed = c.assignedEditionId
       ? deckEditions.find((e) => e.id === c.assignedEditionId)
@@ -214,6 +222,7 @@ export async function getDeckDetailService(
     return {
       ...c,
       imageUrl: ed?.imageUrl || null,
+      backFace: ed ? backFaces.get(ed.id) ?? null : null,
     };
   });
 

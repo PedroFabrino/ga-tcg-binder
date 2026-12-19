@@ -12,6 +12,10 @@ _Avoid_: Printing, edition, physical card
 A specific physical manufacturing release of a Card, identified by set edition, collector number, finish (foil or non-foil), and publisher print population.
 _Avoid_: Card, version, print run
 
+**Card Face**:
+One side of a flip Printing (for example Fabled Azurite Fatestone, whose back is Seiryuu, Azure Dragon). The front face is the Card's identity for decks, shortages and wantlists; other faces are display data stored per Printing, and a decklist naming a back face resolves to the front Card.
+_Avoid_: Back card, transformed card, separate Card
+
 **Owned Copy**:
 A physical instance of a Printing held in the user's collection, tracked with a quantity.
 _Avoid_: Inventory row, stock
