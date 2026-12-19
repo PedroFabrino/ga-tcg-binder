@@ -4,6 +4,7 @@ import {
   DeckRuleViolationError,
   DeckUnresolvedCardsError,
   DeckValidationError,
+  DeckVersionConflictError,
 } from "@/services/deck-errors";
 
 /** Maps deck service errors to HTTP responses the deck UI can act on. */
@@ -18,6 +19,12 @@ export function deckErrorResponse(error: unknown, context: string): NextResponse
     return NextResponse.json(
       { error: error.message, code: "ruleViolation", issues: error.issues },
       { status: 422 }
+    );
+  }
+  if (error instanceof DeckVersionConflictError) {
+    return NextResponse.json(
+      { error: error.message, code: "versionConflict", currentVersion: error.currentVersion },
+      { status: 409 }
     );
   }
   if (error instanceof DeckValidationError) {

@@ -24,7 +24,7 @@ export async function getUserDecks(
     );
 }
 
-export type PublicDeckRow = Omit<DeckRow, "section">;
+export type PublicDeckRow = Omit<DeckRow, "section" | "cardsVersion">;
 
 export async function getPublicDecksByUserId(
   userId: string,
@@ -206,6 +206,12 @@ export async function replaceDeckCards(
   if (cardsToInsert.length > 0) {
     statements.push(database.insert(deckCards).values(cardsToInsert));
   }
+  statements.push(
+    database
+      .update(decks)
+      .set({ cardsVersion: sql`${decks.cardsVersion} + 1`, updatedAt: new Date() })
+      .where(eq(decks.id, deckId))
+  );
 
   await database.batch(statements);
 }
@@ -227,6 +233,7 @@ export async function getDeckCardsWithDetails(
       type: cards.type,
       costReserve: cards.costReserve,
       costMemory: cards.costMemory,
+      level: cards.level,
     })
     .from(deckCards)
     .leftJoin(cards, eq(deckCards.cardSlug, cards.slug))
