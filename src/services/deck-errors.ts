@@ -20,3 +20,10 @@ export class DeckRuleViolationError extends DeckValidationError {
     );
   }
 }
+
+/** The deck's cards changed since the editor loaded them (another tab, the Advisor). */
+export class DeckVersionConflictError extends Error {
+  constructor(readonly currentVersion: number) {
+    super("This deck was changed elsewhere since you opened it");
+  }
+}

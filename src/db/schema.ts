@@ -122,6 +122,8 @@ export const decks = sqliteTable("decks", {
   format: text("format").notNull().default("standard"),
   section: text("section").notNull().default("4fun"),
   priority: integer("priority").notNull().default(0),
+  // Bumped on every card-list replace; the deck editor sends it back to detect concurrent edits.
+  cardsVersion: integer("cards_version").notNull().default(0),
   isPublic: integer("is_public", { mode: "boolean" }).notNull().default(false),
   createdAt: integer("created_at", { mode: "timestamp" }).default(sql`(strftime('%s', 'now'))`),
   updatedAt: integer("updated_at", { mode: "timestamp" }).default(sql`(strftime('%s', 'now'))`),

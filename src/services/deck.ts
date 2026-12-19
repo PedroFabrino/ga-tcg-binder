@@ -227,12 +227,17 @@ export async function updateDeckService(
   return { warnings: resolved?.report.warnings ?? [] };
 }
 
-/** Throws DeckNotFoundError unless the deck exists and belongs to the user. */
-async function assertDeckOwnedBy(userId: string, deckId: string, database?: DeckDatabase) {
+/** Returns the deck, or throws DeckNotFoundError unless it exists and belongs to the user. */
+export async function assertDeckOwnedBy(
+  userId: string,
+  deckId: string,
+  database?: DeckDatabase
+): Promise<DeckRow> {
   const deck = await getDeckById(deckId, database);
   if (!deck || deck.userId !== userId) {
     throw new DeckNotFoundError("Deck not found");
   }
+  return deck;
 }
 
 export async function updateDeckForUser(

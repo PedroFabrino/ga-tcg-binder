@@ -54,7 +54,7 @@ export async function resolveDeckList(
   }
   const parsed = parseOmnidexText(decodeHtmlEntities(rawText));
 
-  const byZoneAndSlug = new Map<string, DeckRuleCard>();
+  const entries: DeckRuleCard[] = [];
   const unresolved: string[] = [];
   for (const zone of ZONES) {
     for (const item of parsed[zone]) {
@@ -63,20 +63,14 @@ export async function resolveDeckList(
         if (!unresolved.includes(item.name)) unresolved.push(item.name);
         continue;
       }
-      const key = `${zone}:${card.slug}`;
-      const existing = byZoneAndSlug.get(key);
-      if (existing) {
-        existing.quantity += item.quantity;
-      } else {
-        byZoneAndSlug.set(key, {
-          cardSlug: card.slug,
-          cardName: card.name,
-          zone,
-          quantity: item.quantity,
-          type: card.type,
-          level: card.level,
-        });
-      }
+      entries.push({
+        cardSlug: card.slug,
+        cardName: card.name,
+        zone,
+        quantity: item.quantity,
+        type: card.type,
+        level: card.level,
+      });
     }
   }
 
@@ -84,7 +78,30 @@ export async function resolveDeckList(
     throw new DeckUnresolvedCardsError(unresolved);
   }
 
-  const ruleCards = [...byZoneAndSlug.values()];
+  return buildCheckedDeckCards(deckId, entries);
+}
+
+/**
+ * Merges entries for the same card and zone, checks the deck rules, and turns
+ * the result into deck rows. Throws DeckRuleViolationError on a blocking rule.
+ */
+export function buildCheckedDeckCards(
+  deckId: string,
+  entries: (DeckRuleCard & { assignedEditionId?: string | null })[]
+): ResolvedDeckList {
+  const merged = new Map<string, DeckRuleCard & { assignedEditionId?: string | null }>();
+  for (const entry of entries) {
+    const key = `${entry.zone}:${entry.cardSlug}`;
+    const existing = merged.get(key);
+    if (existing) {
+      existing.quantity += entry.quantity;
+      existing.assignedEditionId ??= entry.assignedEditionId;
+    } else {
+      merged.set(key, { ...entry });
+    }
+  }
+
+  const ruleCards = [...merged.values()].filter((c) => c.quantity > 0);
   const report = checkDeckRules(ruleCards);
   if (report.errors.length > 0) {
     throw new DeckRuleViolationError(report.errors);
@@ -98,6 +115,7 @@ export async function resolveDeckList(
       cardSlug: c.cardSlug,
       zone: c.zone,
       quantity: c.quantity,
+      assignedEditionId: c.assignedEditionId ?? null,
     })),
   };
 }

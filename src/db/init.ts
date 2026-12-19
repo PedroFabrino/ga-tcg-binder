@@ -105,6 +105,7 @@ async function doRunMigrations(customClient: typeof client) {
     "ALTER TABLE `users` ADD COLUMN `wantlist_add_mode` text DEFAULT 'ask' NOT NULL;",
     "ALTER TABLE `decks` ADD COLUMN `section` text DEFAULT '4fun' NOT NULL;",
     "ALTER TABLE `decks` ADD COLUMN `priority` integer DEFAULT 0 NOT NULL;",
+    "ALTER TABLE `decks` ADD COLUMN `cards_version` integer DEFAULT 0 NOT NULL;",
   ];
 
   for (const alterStmt of alterColumns) {
