@@ -59,3 +59,15 @@ Provide a seamless **In-Place Deck Update** flow across both Web and Root App:
 - Generate protobuf bindings for TypeScript.
 - Implement `updateDeck` in `AssistantRpcService` and `RootBotApi`.
 - Add inline edit trigger and form in `DecksDashboardCard.tsx`.
+
+## Addendum (2026-12): In-Place List Editor and Standard Rules
+
+The paste-list modal above stays. Next to it, the deck page (`/decks/[id]`) now has an **Edit list** mode:
+
+- **Editor UI** (`src/components/decks/editor/`): a catalog search box with autocomplete (`GET /api/catalog/suggest?q=`, at least 2 characters, matches front and back face names), a zone picker, and one column each for Material Deck, Main Deck and Sideboard. Rows have −/+ steppers, a move/remove menu and a drag handle. Main Deck can be grouped by type, element or cost; the choice is kept in `localStorage` (`ga_deck_group_mode`) and also applies to the grid view.
+- **Draft state** (`src/lib/deck-draft.ts`): a reducer holds the whole list in memory; nothing is written until Save.
+- **Save** (`PUT /api/decks/[id]/cards`): body `{ baseVersion, cards: [{ cardSlug, zone, quantity, assignedEditionId }] }`. The server checks ownership, compares `baseVersion` with the deck's Card List Version (409 `versionConflict` if stale), runs the rule check, replaces the cards and bumps the version in one batch. The editor offers "Reload deck" or "Save mine anyway" on a conflict.
+- **Rules** (`src/lib/deck-rules.ts`, Standard Constructed per rules.gatcg.com): more than 4 copies of a name in the Main Deck is an error and blocks the save (422 `ruleViolation`). Everything else is a warning that still saves: more than 4 copies across Main Deck plus Sideboard, Main Deck under 60, Material Deck over 12 or with duplicates or no level 0 Champion, Sideboard over 15 cards or 15 points.
+- **Unknown names** in a pasted list are rejected with 422 `unresolvedCards` instead of saving placeholder rows.
+- **Flip cards**: back faces are stored in `card_edition_faces` and shown with a flip button; a decklist naming a back face resolves to its front card.
+- **Schema upgrades**: `SCHEMA_VERSION` in `src/db/init.ts` must go up with every new migration, so deployed servers run pending migrations on their next request.
