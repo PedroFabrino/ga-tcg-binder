@@ -9,6 +9,8 @@ async function main() {
     ? parseInt(process.env.SYNC_MAX_PAGES, 10)
     : undefined;
 
+  const target = process.env.TURSO_DATABASE_URL ? new URL(process.env.TURSO_DATABASE_URL).host : "local file (local.db)";
+  console.log(`=== Target database: ${target} ===`);
   console.log("=== Initializing Database Schema ===");
   await runMigrations();
   console.log("Schema initialized successfully.");
