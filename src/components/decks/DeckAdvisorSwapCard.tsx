@@ -5,6 +5,7 @@ import { Check, Copy, ArrowRight, Minus, Plus, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CardPreviewTrigger } from "@/components/CardHoverPreview";
 import { useTranslation } from "@/lib/i18n";
+import { deckSaveErrorMessage } from "@/lib/deck-save-error";
 import { useToast } from "@/components/ToastProvider";
 import type { DeckAdvisorSwapProposal, DeckZone } from "@ga/contracts";
 
@@ -107,13 +108,17 @@ export function DeckAdvisorSwapCard({
       });
 
       if (!res.ok) {
-        throw new Error(t("advisor.errorOccurred"));
+        const body = await res.json().catch((parseErr: unknown) => {
+          console.warn("[advisor] Could not read the deck save error body:", parseErr);
+          return null;
+        });
+        throw new Error(deckSaveErrorMessage(body, t, t("advisor.errorOccurred")));
       }
 
       showToast(t("advisor.swapApplied"), "success");
       onDeckUpdated?.();
-    } catch {
-      showToast(t("advisor.errorOccurred"), "error");
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : t("advisor.errorOccurred"), "error");
     } finally {
       setApplying(false);
     }

@@ -5,9 +5,6 @@ import {
   createDeckWithCards,
   updateDeck,
   deleteDeck,
-  insertDeckCards,
-  deleteDeckCard,
-  updateDeckCard,
   replaceDeckCards,
   getDeckCardsWithDetails,
   getEditionsForCardSlugs,
@@ -18,19 +15,21 @@ import {
   type DeckInsert,
   type DeckRow,
 } from "@/db/repositories/deck-repository";
-import {
-  findCardByNameCaseInsensitive,
-} from "@/db/repositories/collection-repository";
-import {
-  upsertCatalogCard,
-} from "@/db/repositories/catalog-repository";
-import { findCardByFaceName, queryFacesByEditionIds } from "@/db/repositories/card-face-repository";
+import { queryFacesByEditionIds } from "@/db/repositories/card-face-repository";
 import { buildBackFaceLookup } from "@/services/card-faces";
-import { parseOmnidexText, serializeOmnidexText, decodeHtmlEntities, fetchDeckFromUrl } from "@/services/omnidex";
+import { serializeOmnidexText, decodeHtmlEntities, fetchDeckFromUrl } from "@/services/omnidex";
+import type { DeckRuleIssue } from "@/lib/deck-rules";
+import type { DeckUpdateInput } from "@/lib/deck-update-validator";
+import { resolveDeckList, type MissingCardFetcher } from "./deck-list-resolver";
+import { DeckNotFoundError, DeckValidationError } from "./deck-errors";
 import { type DeckSection, DEFAULT_DECK_SECTION, isCompetitive } from "@ga/contracts";
 
-export class DeckValidationError extends Error {}
-export class DeckNotFoundError extends Error {}
+export {
+  DeckNotFoundError,
+  DeckRuleViolationError,
+  DeckUnresolvedCardsError,
+  DeckValidationError,
+} from "./deck-errors";
 
 export interface DeckSummary extends DeckRow {
   mainCount: number;
@@ -85,58 +84,6 @@ export async function getUserDecksSummary(
   });
 }
 
-export async function buildDeckCardsFromOmnidex(
-  deckId: string,
-  omnidexText: string,
-  database?: DeckDatabase
-): Promise<DeckCardInsert[]> {
-  let rawText = omnidexText.trim();
-  if (rawText.startsWith("http://") || rawText.startsWith("https://")) {
-    const fetched = await fetchDeckFromUrl(rawText);
-    rawText = fetched.decklist;
-  }
-  const decoded = decodeHtmlEntities(rawText);
-  const parsed = parseOmnidexText(decoded);
-  const zones: ("material" | "main" | "side")[] = ["material", "main", "side"];
-  const cardsToInsert: DeckCardInsert[] = [];
-  let idx = 1;
-
-  for (const zone of zones) {
-    for (const item of parsed[zone]) {
-      let slug = item.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
-      const matchCard =
-        (await findCardByNameCaseInsensitive(item.name, database)) ??
-        (await findCardByFaceName(item.name, database));
-
-      if (matchCard) {
-        slug = matchCard.slug;
-      } else {
-        await upsertCatalogCard(
-          {
-            slug,
-            name: item.name,
-            element: "NORM",
-            class: "ALL",
-            type: "UNKNOWN",
-            subtypes: "[]",
-          },
-          database
-        );
-      }
-
-      cardsToInsert.push({
-        id: `dc-${deckId}-${idx++}`,
-        deckId,
-        cardSlug: slug,
-        zone,
-        quantity: item.quantity,
-      });
-    }
-  }
-
-  return cardsToInsert;
-}
-
 export async function createDeckService(
   userId: string,
   data: {
@@ -147,8 +94,9 @@ export async function createDeckService(
     priority?: number;
     omnidexText?: string;
   },
-  database?: DeckDatabase
-): Promise<{ id: string }> {
+  database?: DeckDatabase,
+  fetchMissing?: MissingCardFetcher
+): Promise<{ id: string; warnings: DeckRuleIssue[] }> {
   let name = decodeHtmlEntities(data.name?.trim() || "");
   let champion = decodeHtmlEntities(data.champion?.trim() || "");
   const format = data.format || "standard";
@@ -175,9 +123,10 @@ export async function createDeckService(
     : await getNextDeckPriority(userId, section, database);
 
   const deckId = `deck-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
-  const cardsToInsert: DeckCardInsert[] = omnidexText
-    ? await buildDeckCardsFromOmnidex(deckId, omnidexText, database)
-    : [];
+  const resolved = omnidexText
+    ? await resolveDeckList(deckId, omnidexText, database, fetchMissing)
+    : null;
+  const cardsToInsert: DeckCardInsert[] = resolved?.cards ?? [];
 
   await createDeckWithCards(
     {
@@ -193,7 +142,7 @@ export async function createDeckService(
     database
   );
 
-  return { id: deckId };
+  return { id: deckId, warnings: resolved?.report.warnings ?? [] };
 }
 
 export async function getDeckDetailService(
@@ -249,27 +198,20 @@ export async function getDeckDetailService(
 
 export async function updateDeckService(
   deckId: string,
-  body: {
-    name?: string;
-    champion?: string;
-    format?: string;
-    omnidexText?: string;
-    cardUpdates?: Array<{
-      action: "add" | "delete" | "update";
-      deckCardId?: string;
-      cardSlug?: string;
-      zone?: string;
-      quantity?: number;
-      assignedEditionId?: string;
-    }>;
-  },
-  database?: DeckDatabase
-) {
+  body: DeckUpdateInput,
+  database?: DeckDatabase,
+  fetchMissing?: MissingCardFetcher
+): Promise<{ warnings: DeckRuleIssue[] }> {
   if (!await getDeckById(deckId, database)) {
     throw new DeckNotFoundError("Deck not found");
   }
 
-  const { name, champion, format, omnidexText, cardUpdates } = body;
+  const { name, champion, format, omnidexText } = body;
+  // Resolve the list before writing anything, so a rejected list changes nothing.
+  const resolved = typeof omnidexText === "string"
+    ? await resolveDeckList(deckId, omnidexText, database, fetchMissing)
+    : null;
+
   const updateData: Partial<DeckInsert> = {};
   if (name) updateData.name = decodeHtmlEntities(name.trim());
   if (champion !== undefined) updateData.champion = decodeHtmlEntities(champion.trim());
@@ -279,40 +221,37 @@ export async function updateDeckService(
     await updateDeck(deckId, updateData, database);
   }
 
-  if (typeof omnidexText === "string") {
-    const cardsToInsert = await buildDeckCardsFromOmnidex(deckId, omnidexText, database);
-    await replaceDeckCards(deckId, cardsToInsert, database);
-  } else if (cardUpdates && Array.isArray(cardUpdates)) {
-    for (const cu of cardUpdates) {
-      if (cu.action === "add" && cu.cardSlug) {
-        const id = `dc-${deckId}-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
-        await insertDeckCards(
-          [
-            {
-              id,
-              deckId,
-              cardSlug: cu.cardSlug,
-              zone: cu.zone || "main",
-              quantity: cu.quantity || 1,
-              assignedEditionId: cu.assignedEditionId,
-            },
-          ],
-          database
-        );
-      } else if (cu.action === "delete" && cu.deckCardId) {
-        await deleteDeckCard(cu.deckCardId, database);
-      } else if (cu.action === "update" && cu.deckCardId) {
-        await updateDeckCard(
-          cu.deckCardId,
-          {
-            quantity: cu.quantity,
-            assignedEditionId: cu.assignedEditionId !== undefined ? cu.assignedEditionId : undefined,
-          },
-          database
-        );
-      }
-    }
+  if (resolved) {
+    await replaceDeckCards(deckId, resolved.cards, database);
   }
+  return { warnings: resolved?.report.warnings ?? [] };
+}
+
+/** Throws DeckNotFoundError unless the deck exists and belongs to the user. */
+async function assertDeckOwnedBy(userId: string, deckId: string, database?: DeckDatabase) {
+  const deck = await getDeckById(deckId, database);
+  if (!deck || deck.userId !== userId) {
+    throw new DeckNotFoundError("Deck not found");
+  }
+}
+
+export async function updateDeckForUser(
+  userId: string,
+  deckId: string,
+  body: DeckUpdateInput,
+  database?: DeckDatabase
+): Promise<{ warnings: DeckRuleIssue[] }> {
+  await assertDeckOwnedBy(userId, deckId, database);
+  return updateDeckService(deckId, body, database);
+}
+
+export async function deleteDeckForUser(
+  userId: string,
+  deckId: string,
+  database?: DeckDatabase
+): Promise<void> {
+  await assertDeckOwnedBy(userId, deckId, database);
+  await deleteDeck(deckId, database);
 }
 
 export async function reorderDecksService(
@@ -342,14 +281,4 @@ export async function reorderDecksService(
     }
     throw err;
   }
-}
-
-export async function deleteDeckService(
-  deckId: string,
-  database?: DeckDatabase
-): Promise<void> {
-  if (!await getDeckById(deckId, database)) {
-    throw new DeckNotFoundError("Deck not found");
-  }
-  await deleteDeck(deckId, database);
 }

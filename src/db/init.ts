@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import { client } from "./index";
 import { migrateDeckSectionsAndPriorities } from "./deck-sections-migration";
+import { migrateDeckCardsUniqueZone } from "./deck-cards-unique-migration";
 import { EMBEDDED_MIGRATION_CORE_SQL } from "./embedded-migrations-core";
 import { EMBEDDED_MIGRATION_FEATURES_SQL } from "./embedded-migrations-features";
 
@@ -134,6 +135,7 @@ async function doRunMigrations(customClient: typeof client) {
 
   await migrateDealAlertMessagesShape(customClient);
   await migrateDeckSectionsAndPriorities(customClient);
+  await migrateDeckCardsUniqueZone(customClient);
 }
 
 /**

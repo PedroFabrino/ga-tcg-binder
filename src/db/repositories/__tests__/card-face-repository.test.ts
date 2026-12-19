@@ -76,4 +76,25 @@ describe("card face repository", () => {
     expect(row.cardSlug).toBe("fabled-azurite-fatestone");
     expect(await remapPlaceholderDeckCardsToFaces(db)).toBe(0);
   });
+
+  it("merges a placeholder row into the deck's existing front-card row", async () => {
+    const db = await seedFlipCard();
+    await db.insert(users).values({ id: "u1", friendCode: "GA-FACE02" });
+    await db.insert(decks).values({ id: "d1", userId: "u1", name: "Both" });
+    await db.insert(cards).values({
+      slug: "seiryuu-azure-dragon",
+      name: "Seiryuu, Azure Dragon",
+      element: "NORM",
+      class: "ALL",
+      type: "UNKNOWN",
+    });
+    await db.insert(deckCards).values([
+      { id: "front", deckId: "d1", cardSlug: "fabled-azurite-fatestone", zone: "material", quantity: 1 },
+      { id: "placeholder", deckId: "d1", cardSlug: "seiryuu-azure-dragon", zone: "material", quantity: 1 },
+    ]);
+
+    expect(await remapPlaceholderDeckCardsToFaces(db)).toBe(1);
+    const rows = await db.select().from(deckCards);
+    expect(rows).toEqual([expect.objectContaining({ id: "front", cardSlug: "fabled-azurite-fatestone", quantity: 2 })]);
+  });
 });
