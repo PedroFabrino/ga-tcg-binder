@@ -24,6 +24,14 @@ _Avoid_: Inventory row, stock
 A constructed 60-card Main Deck, Material Deck, and optional Sideboard representing a playable list.
 _Avoid_: Build, decklist
 
+**Sideboard**:
+The optional third zone of a Deck: at most 15 cards and at most 15 points, where a Main Deck card costs 1 point and a Regalia, Champion or Unlockable Song costs 3. A card's Main Deck plus Sideboard copies should stay within 4; the app warns but still saves.
+_Avoid_: Side deck, reserve
+
+**Card List Version**:
+A counter on each Deck (`cardsVersion`) that goes up on every save of its card list. The deck editor sends the version it loaded; a save against an older version is a conflict, so two tabs can't silently overwrite each other.
+_Avoid_: Revision, deck version
+
 **Shared Card**:
 An Owned Copy whose usage is permitted across multiple Decks simultaneously under the assumption that physical cards are moved between decks when played.
 _Avoid_: Cloned card, virtual copy

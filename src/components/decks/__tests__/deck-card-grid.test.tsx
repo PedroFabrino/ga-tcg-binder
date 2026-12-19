@@ -207,7 +207,7 @@ describe("DeckCardGrid", () => {
 
     // Material section is still present with ready confirmation
     expect(html).toContain("Material");
-    expect(html).toContain("All Material cards ready · No shortages");
+    expect(html).toContain("All Material Deck cards ready · No shortages");
 
     // Main section displays the shortage card
     expect(html).toContain("Main");
@@ -248,5 +248,29 @@ describe("DeckCardGrid", () => {
 
     expect(html).toContain("+1");
     expect(html).toContain("+3");
+  });
+});
+
+describe("DeckCardGrid Main Deck grouping", () => {
+  it("shows a heading per type in the Main Deck when grouped, and never groups the Sideboard", () => {
+    const html = renderToStaticMarkup(
+      <I18nProvider>
+        <DeckCardGrid
+          groupMode="type"
+          cards={{
+            material: [],
+            main: [
+              makeCard({ id: "a", cardSlug: "fireball", type: "ACTION" }),
+              makeCard({ id: "b", cardSlug: "ally", cardName: "Ally", type: "ALLY", quantity: 2 }),
+            ],
+            side: [makeCard({ id: "c", cardSlug: "frost", cardName: "Frost", zone: "side", type: "ACTION", quantity: 1 })],
+          }}
+        />
+      </I18nProvider>
+    );
+    expect(html).toContain("ACTION · 4");
+    expect(html).toContain("ALLY · 2");
+    expect(html).not.toContain("ACTION · 1");
+    expect(html).toContain("Sideboard");
   });
 });

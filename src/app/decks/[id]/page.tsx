@@ -16,12 +16,14 @@ import DeckList, { type DeckCard } from "@/components/decks/DeckList";
 import DeckCardGrid from "@/components/decks/DeckCardGrid";
 import DeckAdvisorPanel from "@/components/decks/DeckAdvisorPanel";
 import { DeckEditor } from "@/components/decks/editor/DeckEditor";
+import { DeckGroupBySelect } from "@/components/decks/editor/DeckGroupBySelect";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { buildCollectionUpdateRequest } from "@/lib/collection-stepper";
 import { useTranslation } from "@/lib/i18n";
 import { deckCardsToDraft } from "@/lib/deck-draft";
 import { useDeckWithShortageQuery } from "@/hooks/queries/use-decks-queries";
+import { useDeckGroupMode } from "@/hooks/use-deck-group-mode";
 import { invalidateDeckQueries, invalidateCollectionQueries } from "@/lib/query-invalidation";
 import { serializeShortagesOmnidexText } from "@/services/omnidex";
 
@@ -50,6 +52,7 @@ export default function DeckDetailPage() {
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [editing, setEditing] = useState(false);
   const [listEditing, setListEditing] = useState(false);
+  const [groupMode, setGroupMode] = useDeckGroupMode();
   const [showAdvisor, setShowAdvisor] = useState(false);
   const [showExportImageModal, setShowExportImageModal] = useState(false);
   const advisorContainerRef = useRef<HTMLDivElement>(null);
@@ -292,10 +295,13 @@ export default function DeckDetailPage() {
               </div>
             </div>
 
+            <div className="flex items-center gap-4">
+            {viewMode === "grid" && <DeckGroupBySelect value={groupMode} onChange={setGroupMode} />}
             <label htmlFor="only-missing" className="flex cursor-pointer items-center gap-2 text-xs text-slate-400 hover:text-slate-200">
               <Switch id="only-missing" checked={onlyMissing} onCheckedChange={setOnlyMissing} />
               <span>{t("decks.onlyShowShortages")}</span>
             </label>
+            </div>
           </div>
 
           {viewMode === "grid" ? (
@@ -311,6 +317,7 @@ export default function DeckDetailPage() {
                   adjustCopies(item, item.missingQuantity, item.availableQuantity)
                 }
                 addingSlug={addingSlug}
+                groupMode={groupMode}
               />
             </section>
           ) : (
